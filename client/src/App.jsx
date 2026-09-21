@@ -1,31 +1,34 @@
-import { useEffect, useState } from "react";
+import { useState } from 'react';
+import './styles/pages.css';
+import ToastProvider from './components/ToastProvider.jsx';
+import { PreferencesContext } from './components/preferences-context.js';
+import { EMPTY_PREFERENCES } from './utils/preferences.js';
+import Router from './router/Router.jsx';
+import LandingPage from './pages/LandingPage.jsx';
+import Login from './pages/auth/Login.jsx';
+import Register from './pages/auth/Register.jsx';
+import ForgotPassword from './pages/auth/ForgotPassword.jsx';
+import Preferences, { AccountPreferences } from './pages/Preferences.jsx';
+import RestaurantsPage from './pages/RestaurantsPage.jsx';
 
-function App() {
-  const [restaurants, setRestaurants] = useState([]);
+const ROUTES = {
+  '/': LandingPage,
+  '/login': Login,
+  '/register': Register,
+  '/forgot-password': ForgotPassword,
+  '/preferences': Preferences,
+  '/account/preferences': AccountPreferences,
+  '/restaurants': RestaurantsPage,
+};
 
-  useEffect(() => {
-    fetch("http://localhost:5001/api/restaurants")
-      .then((response) => response.json())
-      .then((data) => setRestaurants(data))
-      .catch((error) => console.error("Error:", error));
-  }, []);
+export default function App() {
+  const [preferences, setPreferences] = useState(EMPTY_PREFERENCES);
 
   return (
-    <div>
-      <h1>AllerG Eats</h1>
-
-      <h2>Restaurants</h2>
-
-      {restaurants.map((restaurant) => (
-        <div key={restaurant.id}>
-          <h3>{restaurant.name}</h3>
-          <p>
-            {restaurant.city}, {restaurant.state}
-          </p>
-        </div>
-      ))}
-    </div>
+    <ToastProvider>
+      <PreferencesContext.Provider value={{ preferences, setPreferences }}>
+        <Router routes={ROUTES} fallback={LandingPage} />
+      </PreferencesContext.Provider>
+    </ToastProvider>
   );
 }
-
-export default App;
