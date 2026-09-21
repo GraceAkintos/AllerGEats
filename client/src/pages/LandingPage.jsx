@@ -1,10 +1,6 @@
-import Link from './router/Link.jsx';
-import Logo from './components/Logo.jsx';
-import PlateIllustration from './components/PlateIllustration.jsx';
-
-// Optional hero photo: drop a file named hero-bg.jpg (or .jpeg/.png/.webp) into src/assets and it is used automatically.
-const photos = import.meta.glob('./assets/hero-bg.{jpg,jpeg,png,webp}', { eager: true, import: 'default' });
-const heroPhoto = Object.values(photos)[0];
+import Link from '../router/Link.jsx';
+import Logo from '../components/Logo.jsx';
+import PlateIllustration from '../components/PlateIllustration.jsx';
 
 const BADGES = [
   { text: 'Peanut-free', emoji: '🥜', className: 'badge--a' },
@@ -22,13 +18,10 @@ const FEATURES = [
 export default function LandingPage() {
   return (
     <div className="landing">
-      <div className="landing__bg" style={heroPhoto ? { '--hero-photo': `url(${heroPhoto})` } : undefined} aria-hidden="true" />
+      <div className="landing__bg" aria-hidden="true" />
 
       <header className="landing__nav">
         <Logo />
-        <nav aria-label="Account">
-          <Link className="btn btn--ghost" to="/login">Log in</Link>
-        </nav>
       </header>
 
       <main>
@@ -36,14 +29,14 @@ export default function LandingPage() {
           <div className="hero__copy">
             <h1>Eat out without the guesswork.</h1>
             <p className="hero__lead">
-              AllerG Eats matches restaurants to your food allergies, so you can see what’s safe before you sit down.
+              AllerG Eats matches restaurants to your food allergies and dietary preferences, so you can see what’s safe before you sit down.
               It’s made for people with allergies and for everyone who cooks, eats and celebrates with them.
             </p>
             <div className="hero__actions">
               <Link className="btn btn--primary btn--lg" to="/register">Create account</Link>
               <Link className="btn btn--secondary btn--lg" to="/login">Log in</Link>
             </div>
-            <p className="hero__note">Covers the 9 most common food allergens.</p>
+            <p className="hero__note">Covers 5 allergies/dietary preferences from the U.S. Big 9</p>
           </div>
 
           <div className="hero__visual">
