@@ -1,0 +1,46 @@
+import Link from '../../router/Link.jsx';
+import { navigate } from '../../router/navigation.js';
+import AuthLayout from '../../components/AuthLayout.jsx';
+import Field from '../../components/Field.jsx';
+import { useToast } from '../../components/toast-context.js';
+import { useForm } from '../../utils/useForm.js';
+import { passwordChecks, validateRegisterForm } from '../../utils/validators.js';
+
+const INITIAL = { firstName: '', lastName: '', email: '', password: '', confirmPassword: '' };
+
+export default function Register() {
+  const toast = useToast();
+  const form = useForm(INITIAL, validateRegisterForm);
+  const { password } = form.values;
+
+  const onValid = () => {
+    toast.success('Registered successfully. Choose your preferences next.');
+    form.reset();
+    navigate('/preferences');
+  };
+
+  return (
+    <AuthLayout
+      title="Create your account"
+      subtitle="Enter your account details. You will choose your food preferences next."
+      footer={<>Already have an account? <Link className="link" to="/login">Log in</Link></>}
+    >
+      <form noValidate onSubmit={form.handleSubmit(onValid)}>
+        <div className="row">
+          <Field label="First name" placeholder="First name" autoComplete="given-name" {...form.bind('firstName')} />
+          <Field label="Last name" placeholder="Last name" autoComplete="family-name" {...form.bind('lastName')} />
+        </div>
+        <Field label="Email" type="email" placeholder="name@example.com" autoComplete="email" {...form.bind('email')} />
+        <Field label="Password" type="password" placeholder="Create a password" autoComplete="new-password" {...form.bind('password')} />
+        <ul className="rules" aria-label="Password requirements">
+          {passwordChecks(password).map((r) => (
+            <li key={r.id} className={r.ok ? 'is-ok' : ''}>{r.label}</li>
+          ))}
+        </ul>
+        <Field label="Confirm password" type="password" placeholder="Re-enter your password" autoComplete="new-password" {...form.bind('confirmPassword')} />
+
+        <button className="btn btn--primary btn--block btn--lg" type="submit">Create account</button>
+      </form>
+    </AuthLayout>
+  );
+}
