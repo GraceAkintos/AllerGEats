@@ -1,4 +1,5 @@
 import Link from '../../router/Link.jsx';
+import { navigate } from '../../router/navigation.js';
 import AuthLayout from '../../components/AuthLayout.jsx';
 import Field from '../../components/Field.jsx';
 import { useToast } from '../../components/toast-context.js';
@@ -15,6 +16,7 @@ export default function Login() {
     // No backend call yet: the UI only confirms the form is valid.
     toast.success('Login successful');
     form.reset();
+    navigate('/home');
   };
 
   return (

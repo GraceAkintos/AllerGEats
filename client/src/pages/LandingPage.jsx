@@ -1,13 +1,6 @@
 import Link from '../router/Link.jsx';
 import Logo from '../components/Logo.jsx';
-import PlateIllustration from '../components/PlateIllustration.jsx';
-
-const BADGES = [
-  { text: 'Peanut-free', emoji: '🥜', className: 'badge--a' },
-  { text: 'Dairy-free', emoji: '🥛', className: 'badge--b' },
-  { text: 'Gluten-free', emoji: '🌾', className: 'badge--c' },
-  { text: 'Shellfish-free', emoji: '🦐', className: 'badge--d' },
-];
+import foodPhoto from '../assets/landing-food.jpg';
 
 const FEATURES = [
   { title: 'Tell us what you avoid', body: 'Pick your allergens once. Your profile remembers them every time you search.' },
@@ -40,12 +33,7 @@ export default function LandingPage() {
           </div>
 
           <div className="hero__visual">
-            <PlateIllustration className="plate" />
-            {BADGES.map((b) => (
-              <span key={b.text} className={`badge ${b.className}`}>
-                <span aria-hidden="true">{b.emoji}</span> {b.text}
-              </span>
-            ))}
+            <img className="hero__photo" src={foodPhoto} alt="A table of colorful dishes: pasta, a chicken salad bowl, tacos, soup, drinks and chocolate cake." />
           </div>
         </section>
 
