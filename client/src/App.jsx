@@ -10,6 +10,7 @@ import Register from './pages/auth/Register.jsx';
 import ForgotPassword from './pages/auth/ForgotPassword.jsx';
 import Preferences, { AccountPreferences } from './pages/Preferences.jsx';
 import RestaurantsPage from './pages/RestaurantsPage.jsx';
+import HomePage from './pages/HomePage.jsx';
 
 const ROUTES = {
   '/': LandingPage,
@@ -19,6 +20,7 @@ const ROUTES = {
   '/preferences': Preferences,
   '/account/preferences': AccountPreferences,
   '/restaurants': RestaurantsPage,
+  '/home': HomePage,
 };
 
 export default function App() {

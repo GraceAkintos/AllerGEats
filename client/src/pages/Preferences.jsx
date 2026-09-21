@@ -14,14 +14,15 @@ export default function Preferences({ mode = 'onboarding' }) {
   const save = (values) => {
     setPreferences(values);
     toast.success(editing ? 'Preferences updated for this session' : 'Preferences saved for this session');
-    if (!editing) navigate('/restaurants');
+    if (!editing) navigate('/home');
   };
 
   return (
     <AuthLayout
+      showAside={!editing}
       title={editing ? 'Your preferences' : 'Make it yours'}
       subtitle={editing ? 'Update your location and the food allergies you want us to consider.' : 'Choose your location and food allergies to get started.'}
-      footer={<><span>Preferences last until you refresh this demo.</span>{editing && <> <Link className="link" to="/restaurants">Back to restaurants</Link></>}</>}
+      footer={<><span>Preferences last until you refresh this demo.</span>{editing && <> <Link className="link" to="/home">Back to home</Link></>}</>}
     >
       <PreferencesForm initialValues={preferences} onSubmit={save} submitLabel={editing ? 'Save changes' : 'Continue'} />
     </AuthLayout>

@@ -1,0 +1,117 @@
+import { useEffect, useRef } from 'react';
+import { ALLERGENS } from '../constants/allergens.js';
+
+const ICONS = {
+  pin: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
+  heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+  directions: 'M4 12l16-8-8 16-2-6-6-2z',
+};
+
+function Icon({ name, filled = false }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
+function Stars({ value }) {
+  const filled = Math.round(value);
+  return (
+    <span className="stars" role="img" aria-label={`${value} out of 5 stars`}>
+      {'★'.repeat(filled)}
+      <span className="stars__off">{'★'.repeat(5 - filled)}</span>
+    </span>
+  );
+}
+
+const allergenById = Object.fromEntries(ALLERGENS.map((a) => [a.id, a]));
+const allergenLabel = (id) => allergenById[id]?.label ?? id;
+
+// Google-Maps-style details sidebar for the selected place. Static text for now.
+export default function PlacePanel({ place, isFavorite, onToggleFavorite, onClose }) {
+  const panelRef = useRef(null);
+
+  // Move focus into the panel when a place is picked, and let Escape close it.
+  useEffect(() => {
+    panelRef.current?.focus();
+  }, [place.id]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  const destination = encodeURIComponent(`${place.name}, ${place.address}, ${place.city}, ${place.state}`);
+
+  return (
+    <aside className="place" ref={panelRef} tabIndex={-1} aria-label={`${place.name} details`}>
+      <div className="place__head">
+        <div>
+          <h2>{place.name}</h2>
+          <div className="place__meta">
+            <strong>{place.rating.toFixed(1)}</strong>
+            <Stars value={place.rating} />
+            <span>({place.reviewCount})</span>
+          </div>
+          <p className="place__sub">{place.cuisine} · {place.price}</p>
+        </div>
+        <button className="place__close" type="button" aria-label="Close details" onClick={onClose}>×</button>
+      </div>
+
+      <div className="place__actions">
+        <a
+          className="btn btn--primary"
+          href={`https://www.google.com/maps/dir/?api=1&destination=${destination}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Icon name="directions" /> Directions
+        </a>
+        <button className="btn btn--secondary" type="button" aria-pressed={isFavorite} onClick={onToggleFavorite}>
+          <Icon name="heart" filled={isFavorite} /> {isFavorite ? 'Saved' : 'Favorite'}
+        </button>
+      </div>
+
+      <ul className="place__info">
+        <li><Icon name="pin" /> {place.address}, {place.city}, {place.state}</li>
+        <li><Icon name="clock" /> {place.hours}</li>
+        <li><Icon name="phone" /> {place.phone}</li>
+      </ul>
+
+      <section className="place__section" aria-labelledby="place-allergens">
+        <h3 id="place-allergens">Allergen info</h3>
+        <div className="tags">
+          {place.accommodates.map((id) => (
+            <span key={id} className="tag"><span aria-hidden="true">{allergenById[id]?.emoji}</span> {allergenLabel(id)}</span>
+          ))}
+        </div>
+        <p className="place__note">{place.notes}</p>
+      </section>
+
+      <section className="place__section" aria-labelledby="place-reviews">
+        <h3 id="place-reviews">Reviews</h3>
+        <ul className="reviews">
+          {place.reviews.map((r) => (
+            <li key={r.id} className="review">
+              <div className="review__top">
+                <strong>{r.author}</strong>
+                <span>{r.date}</span>
+              </div>
+              <Stars value={r.rating} />
+              {r.avoids.length > 0 && (
+                <p className="review__avoids">Avoids: {r.avoids.map(allergenLabel).join(', ')}</p>
+              )}
+              <p>{r.text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </aside>
+  );
+}
