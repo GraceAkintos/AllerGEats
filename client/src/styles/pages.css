@@ -281,6 +281,19 @@
 .menu__item--danger { color: var(--danger); }
 .menu__item--danger:hover { background: var(--danger-bg); }
 
+/* ---------- Search filter (allergies + distance) ---------- */
+.filter { position: relative; flex: none; }
+.filter__toggle { position: relative; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 12px; background: transparent; color: var(--ink-soft); cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+.filter__toggle:hover, .filter__toggle[aria-expanded='true'] { background: var(--lav-100); color: var(--primary-dark); }
+.filter__badge { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.filter__panel { position: absolute; z-index: 3; top: calc(100% + 8px); left: 0; width: 300px; max-width: calc(100vw - 32px); padding: 16px; display: grid; gap: 16px; background: #fff; border: 1.5px solid var(--lav-200); border-radius: 16px; box-shadow: var(--lift); }
+.filter__section { margin: 0; padding: 0; border: 0; min-width: 0; }
+.filter__section legend { padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.filter__radios { display: grid; gap: 8px; }
+.filter__radio { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.filter__actions { display: flex; justify-content: space-between; gap: 8px; }
+.home__empty { position: absolute; z-index: 2; top: 88px; left: 50%; transform: translateX(-50%); padding: 10px 18px; background: #fff; border: 1.5px solid var(--lav-200); border-radius: 999px; box-shadow: var(--lift); font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; gap: 32px; padding-bottom: 48px; }

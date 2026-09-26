@@ -1,19 +1,33 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import FilterPanel from '../components/FilterPanel.jsx';
 import Logo from '../components/Logo.jsx';
 import MapView from '../components/MapView.jsx';
 import NavMenu from '../components/NavMenu.jsx';
 import PlacePanel from '../components/PlacePanel.jsx';
 import { useToast } from '../components/toast-context.js';
 import { navigate } from '../router/navigation.js';
+import { DISTANCE_OPTIONS } from '../constants/distances.js';
 import { PLACES } from '../data/places.js';
+
+const EMPTY_FILTERS = { allergies: [], maxDistanceId: 'any' };
 
 export default function HomePage() {
   const toast = useToast();
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [favorites, setFavorites] = useState(() => new Set());
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
 
-  const selected = PLACES.find((p) => p.id === selectedId) ?? null;
+  const maxDistance = DISTANCE_OPTIONS.find((d) => d.id === filters.maxDistanceId)?.maxMiles ?? null;
+
+  const places = useMemo(
+    () => PLACES.filter((p) =>
+      (filters.allergies.length === 0 || filters.allergies.every((a) => p.accommodates.includes(a))) &&
+      (maxDistance === null || p.distanceMiles <= maxDistance)),
+    [filters.allergies, maxDistance],
+  );
+
+  const selected = places.find((p) => p.id === selectedId) ?? null;
 
   const onSearch = (e) => {
     e.preventDefault();
@@ -37,7 +51,7 @@ export default function HomePage() {
 
   return (
     <div className="home">
-      <MapView places={PLACES} selectedId={selectedId} onSelect={setSelectedId} />
+      <MapView places={places} selectedId={selectedId} onSelect={setSelectedId} />
 
       {selected && (
         <PlacePanel
@@ -47,6 +61,8 @@ export default function HomePage() {
           onClose={() => setSelectedId(null)}
         />
       )}
+
+      {places.length === 0 && <p className="home__empty">No restaurants match your filters.</p>}
 
       <header className="home__bar">
         <div className="home__brand"><Logo /></div>
@@ -65,6 +81,7 @@ export default function HomePage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <FilterPanel filters={filters} onChange={setFilters} onClear={() => setFilters(EMPTY_FILTERS)} />
           <button className="btn btn--primary" type="submit">Search</button>
         </form>
 

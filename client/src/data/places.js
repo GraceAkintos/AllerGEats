@@ -1,6 +1,7 @@
 // Placeholder data for the homepage map. Names, addresses, reviews and positions are made up.
 // Replace with data from GET /api/restaurants (plus reviews) and the Places API once they are connected.
 //   x / y     position of the pin on the 1600 x 1000 map drawing (see MapView.jsx)
+//   distanceMiles  made-up straight-line distance from the user, in miles (swap for a real calculation once geocoding is connected)
 //   accommodates   allergen ids from constants/allergens.js that the restaurant says it can cater to
 //   reviews[].avoids   allergen ids the reviewer avoids, so readers can weigh the review
 export const PLACES = [
@@ -11,6 +12,7 @@ export const PLACES = [
     price: '$$',
     rating: 4.6,
     reviewCount: 128,
+    distanceMiles: 1.2,
     address: '120 Main St',
     city: 'Springfield',
     state: 'MO',
@@ -32,6 +34,7 @@ export const PLACES = [
     price: '$$',
     rating: 4.4,
     reviewCount: 86,
+    distanceMiles: 2.8,
     address: '48 Oak Ave',
     city: 'Springfield',
     state: 'MO',
@@ -53,6 +56,7 @@ export const PLACES = [
     price: '$$$',
     rating: 4.7,
     reviewCount: 203,
+    distanceMiles: 4.6,
     address: '9 Cedar St',
     city: 'Springfield',
     state: 'MO',
@@ -73,6 +77,7 @@ export const PLACES = [
     price: '$',
     rating: 4.2,
     reviewCount: 64,
+    distanceMiles: 6.3,
     address: '215 Elm St',
     city: 'Springfield',
     state: 'MO',
@@ -94,6 +99,7 @@ export const PLACES = [
     price: '$$',
     rating: 4.8,
     reviewCount: 172,
+    distanceMiles: 8.9,
     address: '77 Park Ln',
     city: 'Springfield',
     state: 'MO',
@@ -116,6 +122,7 @@ export const PLACES = [
     price: '$$$',
     rating: 4.1,
     reviewCount: 57,
+    distanceMiles: 12.4,
     address: '300 River Rd',
     city: 'Springfield',
     state: 'MO',
