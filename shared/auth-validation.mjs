@@ -17,7 +17,7 @@ export function validateName(value, label) {
 export function validateEmail(value) {
   const v = value.trim();
   if (!v) return 'Email is required';
-  if (v.length > 254) return 'Email must be 254 characters or fewer';
+  if (v.length > 150) return 'Email must be 150 characters or fewer';
   const parts = v.split('@');
   if (parts.length !== 2) return EMAIL_HINT;
   const [local, domain] = parts;

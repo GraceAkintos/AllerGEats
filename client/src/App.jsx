@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import Profile from './pages/account/Profile.jsx';
+import AuthProvider from './components/AuthProvider.jsx';
+import RequireAuth from './components/RequireAuth.jsx';
+import { useAuth } from './components/auth-context.js';
 import './styles/pages.css';
 import ToastProvider from './components/ToastProvider.jsx';
 import { PreferencesContext } from './components/preferences-context.js';
-import { EMPTY_PREFERENCES } from './utils/preferences.js';
+import { EMPTY_PREFERENCES } from '../../shared/preferences.mjs';
 import Router from './router/Router.jsx';
 import LandingPage from './pages/LandingPage.jsx';
 import Login from './pages/auth/Login.jsx';
@@ -12,25 +15,37 @@ import Preferences, { AccountPreferences } from './pages/Preferences.jsx';
 import RestaurantsPage from './pages/RestaurantsPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 
+const protectedPage = (Page) => function ProtectedPage() {
+  return <RequireAuth><Page /></RequireAuth>;
+};
+
 const ROUTES = {
   '/': LandingPage,
   '/login': Login,
   '/register': Register,
   '/forgot-password': ForgotPassword,
-  '/preferences': Preferences,
-  '/account/preferences': AccountPreferences,
+  '/preferences': protectedPage(Preferences),
+  '/account/preferences': protectedPage(AccountPreferences),
+  '/profile': protectedPage(Profile),
   '/restaurants': RestaurantsPage,
-  '/home': HomePage,
+  '/home': protectedPage(HomePage),
 };
 
-export default function App() {
-  const [preferences, setPreferences] = useState(EMPTY_PREFERENCES);
+function AccountPages() {
+  const { user, savePreferences } = useAuth();
+  return (
+    <PreferencesContext.Provider value={{ preferences: user?.preferences ?? EMPTY_PREFERENCES, savePreferences }}>
+      <Router key={user?.id ?? 'guest'} routes={ROUTES} fallback={LandingPage} />
+    </PreferencesContext.Provider>
+  );
+}
 
+export default function App() {
   return (
     <ToastProvider>
-      <PreferencesContext.Provider value={{ preferences, setPreferences }}>
-        <Router routes={ROUTES} fallback={LandingPage} />
-      </PreferencesContext.Provider>
+      <AuthProvider>
+        <AccountPages />
+      </AuthProvider>
     </ToastProvider>
   );
 }

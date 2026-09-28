@@ -1,7 +1,10 @@
-// Placeholder data for the homepage map. Names, addresses, reviews and positions are made up.
+// Placeholder data for the homepage map. Names, addresses, reviews and coordinates are made up
+// (the coordinates are scattered around Springfield, MO so the pins land somewhere real on the map).
 // Replace with data from GET /api/restaurants (plus reviews) and the Places API once they are connected.
-//   x / y     position of the pin on the 1600 x 1000 map drawing (see MapView.jsx)
-//   accommodates   allergen ids from constants/allergens.js that the restaurant says it can cater to
+//   lat / lng   marker position on the map (see MapView.jsx) — unused now that HomePage gets real
+//               restaurants from Google (src/utils/googlePlaces.js); kept for reference/tests
+//   distanceMiles  made-up straight-line distance from the user, in miles (swap for a real calculation once geocoding is connected)
+//   accommodates   allergen ids from shared/allergens.mjs that the restaurant says it can cater to
 //   reviews[].avoids   allergen ids the reviewer avoids, so readers can weigh the review
 export const PLACES = [
   {
@@ -11,13 +14,14 @@ export const PLACES = [
     price: '$$',
     rating: 4.6,
     reviewCount: 128,
+    distanceMiles: 1.2,
     address: '120 Main St',
     city: 'Springfield',
     state: 'MO',
     phone: '(555) 010-2001',
     hours: 'Open today 11 AM – 9 PM',
-    x: 620,
-    y: 330,
+    lat: 37.21,
+    lng: -93.295,
     accommodates: ['nuts'],
     notes: 'Separate fryer for gluten-free items. Ask your server for the allergen binder.',
     reviews: [
@@ -32,13 +36,14 @@ export const PLACES = [
     price: '$$',
     rating: 4.4,
     reviewCount: 86,
+    distanceMiles: 2.8,
     address: '48 Oak Ave',
     city: 'Springfield',
     state: 'MO',
     phone: '(555) 010-2002',
     hours: 'Open today 12 PM – 10 PM',
-    x: 900,
-    y: 300,
+    lat: 37.215,
+    lng: -93.285,
     accommodates: ['shellfish', 'gluten'],
     notes: 'Many dishes use dairy and tree nuts. Tell us your allergy when ordering and the kitchen will adjust.',
     reviews: [
@@ -53,13 +58,14 @@ export const PLACES = [
     price: '$$$',
     rating: 4.7,
     reviewCount: 203,
+    distanceMiles: 4.6,
     address: '9 Cedar St',
     city: 'Springfield',
     state: 'MO',
     phone: '(555) 010-2003',
     hours: 'Open today 5 PM – 10 PM',
-    x: 1060,
-    y: 520,
+    lat: 37.198,
+    lng: -93.27,
     accommodates: ['lactose', 'nuts'],
     notes: 'Sesame and soy are used throughout the menu. Fish and shellfish are prepared in the same area.',
     reviews: [
@@ -73,13 +79,14 @@ export const PLACES = [
     price: '$',
     rating: 4.2,
     reviewCount: 64,
+    distanceMiles: 6.3,
     address: '215 Elm St',
     city: 'Springfield',
     state: 'MO',
     phone: '(555) 010-2004',
     hours: 'Open today 10 AM – 8 PM',
-    x: 700,
-    y: 560,
+    lat: 37.205,
+    lng: -93.305,
     accommodates: ['lactose', 'vegan'],
     notes: 'Corn tortillas are made in house. Queso and crema contain milk.',
     reviews: [
@@ -94,13 +101,14 @@ export const PLACES = [
     price: '$$',
     rating: 4.8,
     reviewCount: 172,
+    distanceMiles: 8.9,
     address: '77 Park Ln',
     city: 'Springfield',
     state: 'MO',
     phone: '(555) 010-2005',
     hours: 'Open today 8 AM – 6 PM',
-    x: 470,
-    y: 690,
+    lat: 37.19,
+    lng: -93.31,
     accommodates: ['lactose', 'shellfish', 'nuts', 'gluten'],
     notes: 'Fully vegetarian kitchen with a dedicated nut-free prep area. Menu labels all Big 9 allergens.',
     reviews: [
@@ -116,13 +124,14 @@ export const PLACES = [
     price: '$$$',
     rating: 4.1,
     reviewCount: 57,
+    distanceMiles: 12.4,
     address: '300 River Rd',
     city: 'Springfield',
     state: 'MO',
     phone: '(555) 010-2006',
     hours: 'Closed · Opens 4 PM',
-    x: 1010,
-    y: 760,
+    lat: 37.185,
+    lng: -93.265,
     accommodates: ['lactose'],
     notes: 'Shellfish and fish are in most dishes and share fryers. Not a good fit for fish or shellfish allergies.',
     reviews: [
