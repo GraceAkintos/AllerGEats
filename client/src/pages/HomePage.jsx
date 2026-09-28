@@ -8,7 +8,6 @@ import PlacePanel from '../components/PlacePanel.jsx';
 import { useToast } from '../components/toast-context.js';
 import { navigate } from '../router/navigation.js';
 import { DISTANCE_OPTIONS } from '../constants/distances.js';
-import { PLACES } from '../data/places.js';
 
 const EMPTY_FILTERS = { allergies: [], maxDistanceId: 'any' };
 
@@ -18,22 +17,30 @@ export default function HomePage() {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [favorites, setFavorites] = useState(() => new Set());
+  const [restaurants, setRestaurants] = useState([]);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
   const maxDistance = DISTANCE_OPTIONS.find((d) => d.id === filters.maxDistanceId)?.maxMiles ?? null;
 
+  // Restaurants now come live from Google (see MapView/src/utils/googlePlaces.js) instead of the
+  // placeholder PLACES list, so they don't have distanceMiles yet and accommodates is always empty
+  // until restaurants are matched to our own allergen data. Until then: a restaurant with no known
+  // distance always passes the distance filter (rather than being silently hidden), and the allergy
+  // filter will correctly show zero matches whenever an allergen is selected.
   const places = useMemo(
-    () => PLACES.filter((p) =>
+    () => restaurants.filter((p) =>
       (filters.allergies.length === 0 || filters.allergies.every((a) => p.accommodates.includes(a))) &&
-      (maxDistance === null || p.distanceMiles <= maxDistance)),
-    [filters.allergies, maxDistance],
+      (maxDistance === null || p.distanceMiles == null || p.distanceMiles <= maxDistance)),
+    [restaurants, filters.allergies, maxDistance],
   );
 
-  const selected = places.find((p) => p.id === selectedId) ?? null;
+  // Looked up from the full list, not the filtered one: every pin on the map stays clickable even
+  // if the filters would otherwise hide it, since MapView isn't told about the filters (yet).
+  const selected = restaurants.find((p) => p.id === selectedId) ?? null;
 
   const onSearch = (e) => {
     e.preventDefault();
-    // No Places API call yet: this will search restaurants once the API is connected.
+    // No Places API text search yet: this will search restaurants once that's connected.
   };
 
   const toggleFavorite = (id) => {
@@ -55,7 +62,7 @@ export default function HomePage() {
 
   return (
     <div className="home">
-      <MapView places={places} selectedId={selectedId} onSelect={setSelectedId} />
+      <MapView selectedId={selectedId} onSelect={setSelectedId} onPlacesChange={setRestaurants} />
 
       {selected && (
         <PlacePanel
@@ -66,7 +73,7 @@ export default function HomePage() {
         />
       )}
 
-      {places.length === 0 && <p className="home__empty">No restaurants match your filters.</p>}
+      {restaurants.length > 0 && places.length === 0 && <p className="home__empty">No restaurants match your filters.</p>}
 
       <header className="home__bar">
         <div className="home__brand"><Logo /></div>

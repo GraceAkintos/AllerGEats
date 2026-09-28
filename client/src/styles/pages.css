@@ -196,26 +196,31 @@
 .home h2, .home h3 { margin: 0; }
 .home h2 { font-family: var(--font-display); letter-spacing: -0.02em; line-height: 1.15; }
 
-/* Map (stylized drawing that pans by scrolling) */
-.map { position: absolute; inset: 0; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; }
-.map::-webkit-scrollbar { display: none; }
-.map svg { display: block; width: max(100%, 1600px); height: max(100%, 1000px); }
-.map__land { fill: var(--lav-100); }
-.map__block { fill: var(--lav-50); stroke: var(--lav-200); stroke-width: 1.5; }
-.map__park { fill: #dfe8b0; stroke: #cbd98f; stroke-width: 1.5; }
-.map__water { fill: none; stroke: #cfe5f3; stroke-width: 80; stroke-linecap: round; }
-.map__road-casing { fill: none; stroke: var(--lav-300); stroke-width: 26; }
-.map__road { fill: none; stroke: #fff; stroke-width: 20; }
-.map__street { fill: #8a836b; font: 600 15px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; pointer-events: none; }
+/* Map (Google Maps JavaScript API, via @react-google-maps/api) */
+.map { position: absolute; inset: 0; }
+.map--placeholder {
+  display: grid; place-items: center; padding: 24px; text-align: center;
+  color: var(--ink-soft); font-weight: 600;
+  background: radial-gradient(55% 50% at 80% 25%, #f9e58f 0%, transparent 70%), linear-gradient(180deg, #fdf6e6, #e9edb6);
+}
+.map--placeholder p { max-width: 32ch; }
+.map--placeholder code { padding: 2px 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.08); font-size: 0.95em; }
+.map__status {
+  position: absolute; z-index: 1; top: 88px; left: 50%; transform: translateX(-50%);
+  padding: 8px 16px; border-radius: 999px; background: #fff; border: 1.5px solid var(--lav-200);
+  font-size: 14px; font-weight: 600; color: var(--ink-soft); box-shadow: var(--lift);
+}
+.map__status--error { color: var(--danger); border-color: var(--danger); }
 
-.pin { cursor: pointer; }
-.pin__body { transform-box: fill-box; transform-origin: 50% 100%; transition: transform 0.15s; }
-.pin__shape { fill: var(--red); stroke: #fff; stroke-width: 3; filter: drop-shadow(0 6px 6px rgba(71, 60, 20, 0.35)); transition: fill 0.15s; }
-.pin:hover .pin__shape, .pin.is-selected .pin__shape { fill: var(--danger); }
-.pin:hover .pin__body, .pin.is-selected .pin__body { transform: scale(1.25); }
-.pin:focus-visible { outline: none; }
-.pin:focus-visible .pin__shape { stroke: var(--ink); }
-.pin__label { fill: var(--ink); font: 600 15px var(--font-body); text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; pointer-events: none; }
+.map__pin-label {
+  position: relative; z-index: 1; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1.5px solid var(--lav-200);
+  font: 600 13px/1.4 var(--font-body); color: var(--ink); white-space: nowrap; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25), 0 0 0 2px #fff; user-select: none; transition: border-color 0.15s, box-shadow 0.15s;
+}
+/* The 0 0 0 2px #fff shadow layer above is a solid white edge: when two labels overlap, it keeps
+   whichever one is on top fully opaque instead of the map (or the other label) showing through. */
+.map__pin-label:hover { z-index: 3; border-color: var(--primary); }
+.map__pin-label.is-selected { z-index: 2; border-color: var(--primary); background: var(--lav-100); box-shadow: var(--lift), 0 0 0 2px #fff; }
 
 /* Place details sidebar */
 .place {

@@ -1,93 +1,161 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { GoogleMap, MarkerF, OverlayView, useJsApiLoader } from '@react-google-maps/api';
+import { GOOGLE_MAPS_LIBRARIES, GOOGLE_MAPS_LOADER_ID } from '../utils/googleMapsConfig.js';
+import { DETAIL_FIELDS, mergePlaceDetails, placeToApp, resolveOpenNow, SEARCH_FIELDS } from '../utils/googlePlaces.js';
 
-// Stylized stand-in for the real map: a fixed 1600 x 1000 drawing that scrolls/pans inside the page.
-// Pins live inside the SVG so they stay locked to the streets. Swap this whole component for the Places API map later.
-const W = 1600;
-const H = 1000;
-const AVENUES = [200, 480, 760, 1040, 1320]; // vertical roads
-const STREETS = [180, 400, 620, 840]; // horizontal roads
-const ROAD = 22;
-const PARKS = new Set(['2,1', '4,3', '0,2']); // "column,row" block cells drawn as parks
+// Real map via the Google Maps JavaScript API, with real restaurants from the Places API (New)
+// (Nearby Search for the pins, Place.fetchFields()/isOpen() for the panel once a pin is clicked).
+// The older google.maps.places.PlacesService (nearbySearch/getDetails) needs the legacy "Places API"
+// enabled on the project; this uses the Place class instead, which needs "Places API (New)" enabled.
+const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+const CONTAINER_STYLE = { width: '100%', height: '100%' };
+// Springfield, MO — a stand-in center until the search location comes from what the user enters (preferences/search), not geolocation.
+const DEFAULT_CENTER = { lat: 37.209, lng: -93.2923 };
+const SEARCH_RADIUS_MILES = 10;
+const SEARCH_RADIUS_METERS = SEARCH_RADIUS_MILES * 1609.34; // Places API (New) caps this at 50,000 m (~31 mi)
+const MAP_OPTIONS = {
+  disableDefaultUI: true,
+  zoomControl: true,
+  clickableIcons: false,
+  styles: [
+    { featureType: 'poi', stylers: [{ visibility: 'off' }] },     // hide all Google business/place icons
+    { featureType: 'transit', stylers: [{ visibility: 'off' }] }, // hide bus/train icons
+  ],
+};
 
-const xs = [-20, ...AVENUES, W + 20];
-const ys = [-20, ...STREETS, H + 20];
-const BLOCKS = ys.slice(0, -1).flatMap((y0, row) =>
-  xs.slice(0, -1).map((x0, col) => ({
-    key: `${col},${row}`,
-    x: x0 + ROAD / 2 + 8,
-    y: y0 + ROAD / 2 + 8,
-    w: xs[col + 1] - x0 - ROAD - 16,
-    h: ys[row + 1] - y0 - ROAD - 16,
-  })),
-);
+// Reports the live restaurant list up via onPlacesChange, so the parent can render the selected
+// one in the details panel without this component needing to know anything about that panel.
+export default function MapView({ selectedId, onSelect, onPlacesChange }) {
+  const { isLoaded, loadError } = useJsApiLoader({
+    id: GOOGLE_MAPS_LOADER_ID,
+    googleMapsApiKey: API_KEY ?? '',
+    libraries: GOOGLE_MAPS_LIBRARIES,
+  });
 
-const ROADS = [
-  ...AVENUES.map((x) => `M${x} -20V${H + 20}`),
-  ...STREETS.map((y) => `M-20 ${y}H${W + 20}`),
-  'M-20 940L1020 -20', // diagonal avenue
-].join(' ');
+  const [map, setMap] = useState(null);
+  const [restaurants, setRestaurants] = useState(null); // null until the first search resolves
+  const [searchFailed, setSearchFailed] = useState(false);
+  const placeObjectsRef = useRef(new Map()); // id -> the live Place instance, needed to fetch more fields on click
+  const detailsFetchedRef = useRef(new Set());
+  const status = restaurants === null ? 'loading' : searchFailed ? 'error' : restaurants.length === 0 ? 'empty' : null;
 
-const PIN = 'M0 0C-4-10-18-20-18-32a18 18 0 1 1 36 0C18-20 4-10 0 0Z';
-
-export default function MapView({ places, selectedId, onSelect }) {
-  const scrollRef = useRef(null);
-
-  // Start centered so the pins are in view on small screens.
+  // Let the parent know whenever the restaurant list changes (a new search, or details arriving for one place).
   useEffect(() => {
-    const el = scrollRef.current;
-    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
-  }, []);
+    if (restaurants !== null) onPlacesChange(restaurants);
+  }, [restaurants, onPlacesChange]);
+
+  // Look up real restaurants near the search center once the map and the Places library are ready.
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    let cancelled = false;
+    placeObjectsRef.current = new Map();
+    detailsFetchedRef.current = new Set();
+
+    const { Place, SearchNearbyRankPreference } = window.google.maps.places;
+    Place.searchNearby({
+      fields: SEARCH_FIELDS,
+      locationRestriction: { center: DEFAULT_CENTER, radius: SEARCH_RADIUS_METERS },
+      includedPrimaryTypes: ['restaurant'],
+      maxResultCount: 20,
+      rankPreference: SearchNearbyRankPreference.POPULARITY,
+      language: 'en-US',
+    }).then(({ places }) => {
+      if (cancelled) return;
+      const located = (places ?? []).filter((p) => p.location);
+      located.forEach((p) => placeObjectsRef.current.set(p.id, p));
+      setRestaurants(located.map(placeToApp));
+      setSearchFailed(false);
+    }).catch((err) => {
+      if (cancelled) return;
+      console.error(err);
+      setRestaurants([]);
+      setSearchFailed(true);
+    });
+
+    return () => { cancelled = true; };
+  }, [map, isLoaded]);
+
+  const handleMarkerClick = (place) => {
+    onSelect(place.id);
+    if (detailsFetchedRef.current.has(place.id)) return;
+    const placeObject = placeObjectsRef.current.get(place.id);
+    if (!placeObject) return;
+    detailsFetchedRef.current.add(place.id);
+
+    placeObject.fetchFields({ fields: DETAIL_FIELDS })
+      .then(async () => {
+        const hours = await resolveOpenNow(placeObject);
+        setRestaurants((prev) => prev.map((r) => (r.id === place.id ? { ...mergePlaceDetails(r, placeObject), hours } : r)));
+      })
+      .catch((err) => {
+        console.error(err);
+        detailsFetchedRef.current.delete(place.id); // allow a retry on the next click
+      });
+  };
+
+  if (!API_KEY) {
+    return (
+      <div className="map map--placeholder" role="img" aria-label="Map placeholder">
+        <p>Add <code>VITE_GOOGLE_MAPS_API_KEY</code> to <code>client/.env</code> to show the map.</p>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="map map--placeholder" role="img" aria-label="Map failed to load">
+        <p>The map couldn’t load. Check the browser console and the API key’s restrictions.</p>
+      </div>
+    );
+  }
+
+  if (!isLoaded) {
+    return <div className="map map--placeholder" role="img" aria-label="Loading map">Loading map…</div>;
+  }
 
   return (
-    <div className="map" ref={scrollRef}>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" role="group" aria-label="Map of restaurants near you">
-        <rect className="map__land" width={W} height={H} onClick={() => onSelect(null)} />
-
-        {BLOCKS.map((b) => (
-          <rect key={b.key} className={PARKS.has(b.key) ? 'map__park' : 'map__block'} x={b.x} y={b.y} width={b.w} height={b.h} rx="14" onClick={() => onSelect(null)} />
+    <div className="map">
+      <GoogleMap
+        mapContainerStyle={CONTAINER_STYLE}
+        center={DEFAULT_CENTER}
+        zoom={14}
+        options={MAP_OPTIONS}
+        onLoad={setMap}
+        onUnmount={() => setMap(null)}
+        onClick={() => onSelect(null)}
+      >
+        {(restaurants ?? []).map((p) => (
+          <MarkerF
+            key={p.id}
+            position={{ lat: p.lat, lng: p.lng }}
+            title={p.name}
+            zIndex={p.id === selectedId ? 1 : 0}
+            onClick={() => handleMarkerClick(p)}
+          />
         ))}
 
-        <path className="map__water" d="M-50 900C300 780 600 960 900 880S1400 700 1700 760" />
-        <path className="map__road-casing" d={ROADS} />
-        <path className="map__road" d={ROADS} />
-
-        <text className="map__street" x="90" y={STREETS[1] + 5}>Main St</text>
-        <text className="map__street" x="1150" y={STREETS[2] + 5}>Cedar St</text>
-        <text className="map__street" transform={`translate(${AVENUES[2] + 5} 90) rotate(90)`}>Oak Ave</text>
-
-        {places.map((p) => {
-          const selected = p.id === selectedId;
-          const select = () => onSelect(p.id);
-          return (
-            <g
-              key={p.id}
-              className={`pin${selected ? ' is-selected' : ''}`}
-              transform={`translate(${p.x} ${p.y})`}
-              role="button"
-              tabIndex={0}
-              aria-label={`${p.name}, ${p.cuisine}`}
-              aria-pressed={selected}
-              onClick={(e) => {
-                e.stopPropagation();
-                select();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  select();
-                }
-              }}
+        {/* Rendered with the selected restaurant last, so its label sits on top when labels overlap
+            (DOM order settles stacking if an overlay's own pane container isolates z-index). */}
+        {[...(restaurants ?? [])].sort((a, b) => (a.id === selectedId ? 1 : 0) - (b.id === selectedId ? 1 : 0)).map((p) => (
+          <OverlayView
+            key={`${p.id}-label`}
+            position={{ lat: p.lat, lng: p.lng }}
+            mapPaneName={OverlayView.OVERLAY_MOUSE_TARGET}
+            getPixelPositionOffset={(width) => ({ x: -(width / 2), y: 6 })}
+          >
+            <div
+              className={`map__pin-label${p.id === selectedId ? ' is-selected' : ''}`}
+              onClick={() => handleMarkerClick(p)}
             >
-              <g className="pin__body">
-                <path className="pin__shape" d={PIN} />
-                <circle cx="0" cy="-32" r="7" fill="#fff" />
-              </g>
-              <text className="pin__label" y="26">{p.name}</text>
-            </g>
-          );
-        })}
-      </svg>
+              {p.name}
+            </div>
+          </OverlayView>
+        ))}
+      </GoogleMap>
+
+      {status === 'loading' && <div className="map__status">Finding restaurants nearby…</div>}
+      {status === 'empty' && <div className="map__status">No restaurants found near this area.</div>}
+      {status === 'error' && <div className="map__status map__status--error">Couldn’t load nearby restaurants. Check that “Places API (New)” is enabled for this key.</div>}
     </div>
   );
 }

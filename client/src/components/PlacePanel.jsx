@@ -18,6 +18,7 @@ function Icon({ name, filled = false }) {
 }
 
 function Stars({ value }) {
+  if (value == null) return null;
   const filled = Math.round(value);
   return (
     <span className="stars" role="img" aria-label={`${value} out of 5 stars`}>
@@ -47,7 +48,12 @@ export default function PlacePanel({ place, isFavorite, onToggleFavorite, onClos
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const destination = encodeURIComponent(`${place.name}, ${place.address}, ${place.city}, ${place.state}`);
+  // The place's id is its Google place_id, so destination_place_id gives exact directions
+  // instead of guessing from the name and address text.
+  const destination = place.lat != null && place.lng != null
+    ? `${place.lat},${place.lng}`
+    : encodeURIComponent(`${place.name}, ${place.address}`);
+  const directionsHref = `https://www.google.com/maps/dir/?api=1&destination=${destination}&destination_place_id=${place.id}`;
 
   return (
     <aside className="place" ref={panelRef} tabIndex={-1} aria-label={`${place.name} details`}>
@@ -55,22 +61,23 @@ export default function PlacePanel({ place, isFavorite, onToggleFavorite, onClos
         <div>
           <h2>{place.name}</h2>
           <div className="place__meta">
-            <strong>{place.rating.toFixed(1)}</strong>
-            <Stars value={place.rating} />
-            <span>({place.reviewCount})</span>
+            {place.rating != null ? (
+              <>
+                <strong>{place.rating.toFixed(1)}</strong>
+                <Stars value={place.rating} />
+                <span>({place.reviewCount})</span>
+              </>
+            ) : (
+              <span>No ratings yet</span>
+            )}
           </div>
-          <p className="place__sub">{place.cuisine} · {place.price}</p>
+          <p className="place__sub">{place.cuisine}{place.price ? ` · ${place.price}` : ''}</p>
         </div>
         <button className="place__close" type="button" aria-label="Close details" onClick={onClose}>×</button>
       </div>
 
       <div className="place__actions">
-        <a
-          className="btn btn--primary"
-          href={`https://www.google.com/maps/dir/?api=1&destination=${destination}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+        <a className="btn btn--primary" href={directionsHref} target="_blank" rel="noopener noreferrer">
           <Icon name="directions" /> Directions
         </a>
         <button className="btn btn--secondary" type="button" aria-pressed={isFavorite} onClick={onToggleFavorite}>
@@ -79,38 +86,44 @@ export default function PlacePanel({ place, isFavorite, onToggleFavorite, onClos
       </div>
 
       <ul className="place__info">
-        <li><Icon name="pin" /> {place.address}, {place.city}, {place.state}</li>
-        <li><Icon name="clock" /> {place.hours}</li>
-        <li><Icon name="phone" /> {place.phone}</li>
+        {place.address && <li><Icon name="pin" /> {place.address}</li>}
+        {place.hours && <li><Icon name="clock" /> {place.hours}</li>}
+        {place.phone && <li><Icon name="phone" /> {place.phone}</li>}
       </ul>
 
       <section className="place__section" aria-labelledby="place-allergens">
         <h3 id="place-allergens">Allergen info</h3>
-        <div className="tags">
-          {place.accommodates.map((id) => (
-            <span key={id} className="tag"><span aria-hidden="true">{allergenById[id]?.emoji}</span> {allergenLabel(id)}</span>
-          ))}
-        </div>
+        {place.accommodates.length > 0 && (
+          <div className="tags">
+            {place.accommodates.map((id) => (
+              <span key={id} className="tag"><span aria-hidden="true">{allergenById[id]?.emoji}</span> {allergenLabel(id)}</span>
+            ))}
+          </div>
+        )}
         <p className="place__note">{place.notes}</p>
       </section>
 
       <section className="place__section" aria-labelledby="place-reviews">
         <h3 id="place-reviews">Reviews</h3>
-        <ul className="reviews">
-          {place.reviews.map((r) => (
-            <li key={r.id} className="review">
-              <div className="review__top">
-                <strong>{r.author}</strong>
-                <span>{r.date}</span>
-              </div>
-              <Stars value={r.rating} />
-              {r.avoids.length > 0 && (
-                <p className="review__avoids">Avoids: {r.avoids.map(allergenLabel).join(', ')}</p>
-              )}
-              <p>{r.text}</p>
-            </li>
-          ))}
-        </ul>
+        {place.reviews.length > 0 ? (
+          <ul className="reviews">
+            {place.reviews.map((r) => (
+              <li key={r.id} className="review">
+                <div className="review__top">
+                  <strong>{r.author}</strong>
+                  <span>{r.date}</span>
+                </div>
+                <Stars value={r.rating} />
+                {r.avoids.length > 0 && (
+                  <p className="review__avoids">Avoids: {r.avoids.map(allergenLabel).join(', ')}</p>
+                )}
+                <p>{r.text}</p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="place__note">{place.detailsLoaded ? 'No reviews yet.' : 'Loading reviews…'}</p>
+        )}
       </section>
     </aside>
   );
