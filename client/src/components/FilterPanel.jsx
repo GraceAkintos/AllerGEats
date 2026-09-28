@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ALLERGENS } from '../constants/allergens.js';
+import { ALLERGENS } from '../../../shared/allergens.mjs';
 import { DISTANCE_OPTIONS } from '../constants/distances.js';
 
 // Filter icon button + dropdown, meant to sit at the end of the search bar.

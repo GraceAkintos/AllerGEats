@@ -1,11 +1,11 @@
 import { useId } from 'react';
 import Field from './Field.jsx';
-import { ALLERGENS } from '../constants/allergens.js';
+import { ALLERGENS } from '../../../shared/allergens.mjs';
 import { useForm } from '../utils/useForm.js';
-import { EMPTY_PREFERENCES, normalizePreferences, validatePreferences } from '../utils/preferences.js';
+import { EMPTY_PREFERENCES, normalizePreferences, validatePreferences } from '../../../shared/preferences.mjs';
 
 // Initial values are read on mount. The parent owns saving and navigation.
-export default function PreferencesForm({ initialValues = EMPTY_PREFERENCES, onSubmit, submitLabel = 'Save changes' }) {
+export default function PreferencesForm({ initialValues = EMPTY_PREFERENCES, onSubmit, submitLabel = 'Save changes', pending = false }) {
   const id = useId();
   const form = useForm(initialValues, validatePreferences);
   const { locationType, allergies } = form.values;
@@ -14,8 +14,8 @@ export default function PreferencesForm({ initialValues = EMPTY_PREFERENCES, onS
     allergies.includes(allergen) ? allergies.filter((value) => value !== allergen) : [...allergies, allergen]);
 
   return (
-    <form className="preferences-form" noValidate onSubmit={form.handleSubmit((values) => onSubmit(normalizePreferences(values)))}>
-      <fieldset className="preferences-form__section">
+    <form aria-busy={pending} className="preferences-form" noValidate onSubmit={form.handleSubmit((values) => onSubmit(normalizePreferences(values)))}>
+      <fieldset disabled={pending} className="preferences-form__section">
         <legend>Where would you like to eat?</legend>
         <p className="preferences-form__hint">Choose a US ZIP code or enter your city and state.</p>
         <div className="preferences-form__location-options">
@@ -36,7 +36,7 @@ export default function PreferencesForm({ initialValues = EMPTY_PREFERENCES, onS
         )}
       </fieldset>
 
-      <fieldset className="allergens" aria-describedby={`${id}-allergy-hint`}>
+      <fieldset disabled={pending} className="allergens" aria-describedby={`${id}-allergy-hint`}>
         <legend>Which food allergies should we consider?</legend>
         <p className="preferences-form__hint" id={`${id}-allergy-hint`}>Select all that apply, or leave these blank.</p>
         <div className="chips">
@@ -48,7 +48,7 @@ export default function PreferencesForm({ initialValues = EMPTY_PREFERENCES, onS
           ))}
         </div>
       </fieldset>
-      <button className="btn btn--primary btn--block btn--lg" type="submit">{submitLabel}</button>
+      <button className="btn btn--primary btn--block btn--lg" type="submit" disabled={pending}>{pending ? "Saving…" : submitLabel}</button>
     </form>
   );
 }

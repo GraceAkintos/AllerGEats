@@ -2,7 +2,7 @@
 // Replace with data from GET /api/restaurants (plus reviews) and the Places API once they are connected.
 //   x / y     position of the pin on the 1600 x 1000 map drawing (see MapView.jsx)
 //   distanceMiles  made-up straight-line distance from the user, in miles (swap for a real calculation once geocoding is connected)
-//   accommodates   allergen ids from constants/allergens.js that the restaurant says it can cater to
+//   accommodates   allergen ids from shared/allergens.mjs that the restaurant says it can cater to
 //   reviews[].avoids   allergen ids the reviewer avoids, so readers can weigh the review
 export const PLACES = [
   {

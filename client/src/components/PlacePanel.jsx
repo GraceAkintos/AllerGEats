@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ALLERGENS } from '../constants/allergens.js';
+import { ALLERGENS } from '../../../shared/allergens.mjs';
 
 const ICONS = {
   pin: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',

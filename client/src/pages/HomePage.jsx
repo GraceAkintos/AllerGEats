@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import FilterPanel from '../components/FilterPanel.jsx';
+import { useAuth } from '../components/auth-context.js';
 import Logo from '../components/Logo.jsx';
 import MapView from '../components/MapView.jsx';
 import NavMenu from '../components/NavMenu.jsx';
@@ -13,6 +14,7 @@ const EMPTY_FILTERS = { allergies: [], maxDistanceId: 'any' };
 
 export default function HomePage() {
   const toast = useToast();
+  const { logout } = useAuth();
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [favorites, setFavorites] = useState(() => new Set());
@@ -43,10 +45,12 @@ export default function HomePage() {
     });
   };
 
-  const onSignOut = () => {
-    // No session to clear yet: the UI just returns to the login screen.
-    toast.success('Signed out');
-    navigate('/login');
+  const onSignOut = async () => {
+    try {
+      await logout();
+      toast.success('Signed out');
+      navigate('/login');
+    } catch (error) { toast.error(error.message); }
   };
 
   return (

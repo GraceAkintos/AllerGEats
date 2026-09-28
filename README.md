@@ -43,10 +43,3 @@ The frontend uses browser history with clean paths such as `/register`,
 Vite handles direct links and refreshes during local development.
 
 When deploying `client/dist`, configure the frontend host to serve `index.html` for application routes that do not match a static file. Keep API routes separate from this fallback. Otherwise, refreshing or directly opening a nested URL can return a 404. The Express server currently serves only the API.
-
-## Planned Features
-- Loggin In 
-- Sign Up 
-- Fogot Password
-- Prefrence Selection of user
-- Update Prefrences 
