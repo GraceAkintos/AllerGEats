@@ -213,21 +213,62 @@
 .map__status--error { color: var(--danger); border-color: var(--danger); }
 
 .map__pin-label {
-  position: relative; z-index: 1; padding: 3px 10px; border-radius: 999px; background: #fff; border: 1.5px solid var(--lav-200);
-  font: 600 13px/1.4 var(--font-body); color: var(--ink); white-space: nowrap; cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25), 0 0 0 2px #fff; user-select: none; transition: border-color 0.15s, box-shadow 0.15s;
+  position: relative; z-index: 1; display: grid; padding: 0; border: 0; background: none; text-align: left; justify-items: start; gap: 2px;
+  /* Dark green (8.7:1 on the halo) rather than black, so restaurant names stand apart from Google's gray street names. */
+  font: 600 12px/1.3 var(--font-body); color: var(--primary-dark); white-space: nowrap; cursor: pointer; user-select: none;
+  /* A white halo instead of a background, like Google Maps' labels, so text stays readable over roads. */
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
 }
-/* The 0 0 0 2px #fff shadow layer above is a solid white edge: when two labels overlap, it keeps
-   whichever one is on top fully opaque instead of the map (or the other label) showing through. */
-.map__pin-label:hover { z-index: 3; border-color: var(--primary); }
-.map__pin-label.is-selected { z-index: 2; border-color: var(--primary); background: var(--lav-100); box-shadow: var(--lift), 0 0 0 2px #fff; }
+.map__pin-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.map__pin-label:hover, .map__pin-label.is-hovered { z-index: 3; text-decoration: underline; }
+.map__pin-label.is-selected {
+  z-index: 2; font-weight: 700;
+  /* A yellow highlighter halo marks the selected restaurant (dark green on yellow is 5.9:1). */
+  text-shadow: 0 0 2px var(--sun), 0 0 3px var(--sun), 0 0 4px var(--sun), 0 0 6px var(--sun), 0 0 8px var(--sun);
+}
+.map__pin-label .badges { text-decoration: none; }
 
-/* Place details sidebar */
+/* Numbered bubble standing in for several nearby restaurants when zoomed out; click to zoom in. */
+.map__cluster {
+  display: grid; place-items: center; padding: 0; border: 3px solid #fff; border-radius: 50%;
+  background: var(--ink-soft); color: #fff; font: 700 14px/1 var(--font-body); cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); transition: transform 0.15s;
+}
+.map__cluster.has-match { background: var(--primary); }
+.map__cluster:hover { transform: scale(1.08); }
+
+/* Allergen badges, on map labels (close zoom) and list items */
+.badges { display: flex; flex-wrap: wrap; gap: 3px; }
+.badge {
+  padding: 2px 5px; border: 1px solid var(--lav-300); border-radius: 5px; background: #fff;
+  font: 700 10px/1.2 var(--font-body); color: var(--ink-soft); text-shadow: none;
+}
+.badge.is-match { border-color: var(--primary); background: var(--primary); color: #fff; }
+
+/* Results list cards: name with distance, and hover linked to the map's pins */
+.results__row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.results__distance { flex: none; font-size: 13px; color: var(--ink-soft); }
+.results__card.is-hovered { background: var(--lav-100); border-color: var(--primary); }
+.results__card .badges { margin-top: 2px; }
+
+/* Place details panel (and the results list it replaces), beside the map on the left. */
 .place {
   position: absolute; z-index: 1; top: 88px; left: 16px; bottom: 16px; width: 400px; max-width: calc(100% - 32px);
   padding: 22px 20px 24px; overflow-y: auto; overscroll-behavior: contain; outline: none;
   background: #fff; border: 1.5px solid var(--lav-200); border-radius: 20px; box-shadow: var(--lift);
 }
+.place__handle { display: none; }
+.place__meta { flex-wrap: wrap; }
+.place__open { color: var(--success); font-weight: 600; }
+.place__closed { color: var(--danger); font-weight: 600; }
+.place__allergies { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
+.place__allergies li { display: flex; align-items: center; gap: 10px; }
+.place__allergies .is-ok svg, .place__allergies .is-other svg { color: var(--success); }
+.place__allergies .is-ok { font-weight: 600; }
+.place__allergies .is-unknown { color: var(--ink-soft); }
+.place__caution h3 { display: flex; align-items: center; gap: 8px; }
+.place__caution h3 svg { color: #b77900; }
+.place__caution .place__note { margin-top: 0; }
 .place__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .place h2 { font-size: 26px; font-weight: 700; }
 .place__meta { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--ink-soft); }
@@ -315,7 +356,14 @@
   .home__brand { padding-right: 10px; }
   .home__brand .logo__img { height: 32px; }
   .search .btn { padding: 0 14px; }
-  .place { inset: auto 0 0 0; width: auto; max-width: none; max-height: 62svh; border-radius: 20px 20px 0 0; border-bottom: 0; }
+  /* Bottom sheet: peeks below the map, drag the handle up to expand, down to close. */
+  .place {
+    inset: auto 0 0 0; width: auto; max-width: none; height: 42svh; padding-top: 8px;
+    border-radius: 20px 20px 0 0; border-bottom: 0; transition: height 0.25s ease, transform 0.25s ease;
+  }
+  .place.is-expanded { height: calc(100svh - 80px); }
+  .place__handle { display: block; position: sticky; top: -8px; z-index: 1; height: 26px; margin: -8px -20px 6px; background: #fff; cursor: grab; touch-action: none; }
+  .place__handle::before { content: ''; position: absolute; top: 10px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 99px; background: var(--lav-300); }
   @keyframes place-in { from { transform: translateY(16px); opacity: 0; } }
 }
 @media (max-width: 420px) {
@@ -353,9 +401,18 @@
 .results__name { font-weight: 700; font-size: 18px; }
 .results__meta, .results__address { font-size: 13px; color: var(--ink-soft); }
 .results__link { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--primary); }
+/* "Search this area", at the bottom of the map */
+.map__actions { position: absolute; z-index: 1; bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: calc(100% - 32px); }
+.map__actions .btn { gap: 6px; box-shadow: var(--lift); white-space: nowrap; }
+/* "Back to my location": an icon button just above Google's zoom +/− control (bottom right, 10px margin, 81px tall) */
+.map__home {
+  position: absolute; z-index: 1; right: 10px; bottom: 101px; width: 40px; height: 40px;
+  display: grid; place-items: center; padding: 0; border: 0; border-radius: 2px;
+  background: #fff; color: #666; cursor: pointer; box-shadow: rgba(0, 0, 0, 0.3) 0 1px 4px -1px;
+}
+.map__home:hover { color: var(--primary-dark); }
 @media (max-width: 700px) {
   .home > .map { left: 0; bottom: 42svh; }
   .results { height: 42svh; box-sizing: border-box; }
 }
 
-.map__search-area { position: absolute; z-index: 1; bottom: 24px; left: 50%; transform: translateX(-50%); box-shadow: var(--lift); white-space: nowrap; }
