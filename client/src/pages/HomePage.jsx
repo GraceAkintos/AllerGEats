@@ -6,9 +6,11 @@ import MapView from '../components/MapView.jsx';
 import NavMenu from '../components/NavMenu.jsx';
 import PlacePanel from '../components/PlacePanel.jsx';
 import { PreferencesContext } from '../components/preferences-context.js';
+import RestaurantList from '../components/RestaurantList.jsx';
 import { useToast } from '../components/toast-context.js';
 import { navigate } from '../router/navigation.js';
 import { DEFAULT_DISTANCE_ID, DISTANCE_OPTIONS } from '../constants/distances.js';
+import { matchedAllergies } from '../utils/mapLayout.js';
 
 const EMPTY_FILTERS = { allergies: [], maxDistanceId: DEFAULT_DISTANCE_ID };
 
@@ -18,6 +20,7 @@ export default function HomePage() {
   const { preferences } = useContext(PreferencesContext);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(null);
+  const [hoveredId, setHoveredId] = useState(null);
   const [favorites, setFavorites] = useState(() => new Set());
   const [restaurants, setRestaurants] = useState([]);
   // Start each visit with the account's saved allergies. Filter edits stay local
@@ -27,7 +30,8 @@ export default function HomePage() {
     allergies: [...(preferences?.allergies ?? [])],
   }));
   const [mapStatus, setMapStatus] = useState('loading');
-  const [searchRequest, setSearchRequest] = useState({ query: '' });
+  // `id` changes on every submission, so searching the same text again still fetches fresh results.
+  const [searchRequest, setSearchRequest] = useState({ query: '', id: 0 });
   const locationAddress = preferences?.locationType === 'city'
     ? `${preferences.city}, ${preferences.state}, USA`
     : preferences?.zip ? `${preferences.zip}, USA` : '';
@@ -35,17 +39,22 @@ export default function HomePage() {
   const maxDistance = DISTANCE_OPTIONS.find((d) => d.id === filters.maxDistanceId)?.maxMiles ?? 10;
 
   // Allergen data will come from our restaurant database; radius is enforced by MapView.
+  // Best allergy matches first, then nearest.
   const places = useMemo(
-    () => restaurants.filter((p) =>
-      (filters.allergies.length === 0 || filters.allergies.every((a) => p.accommodates.includes(a)))),
+    () => restaurants
+      .filter((p) => filters.allergies.length === 0 || filters.allergies.every((a) => p.accommodates.includes(a)))
+      .sort((a, b) =>
+        matchedAllergies(b, filters.allergies).length - matchedAllergies(a, filters.allergies).length ||
+        (a.distanceMiles ?? 1e9) - (b.distanceMiles ?? 1e9)),
     [restaurants, filters.allergies],
   );
+  const visibleIds = useMemo(() => places.map((p) => p.id), [places]);
 
   const selected = places.find((p) => p.id === selectedId) ?? null;
 
   const onSearch = (e) => {
     e.preventDefault();
-    setSearchRequest({ query: query.trim() });
+    setSearchRequest((prev) => ({ query: query.trim(), id: prev.id + 1 }));
     setSelectedId(null);
   };
 
@@ -68,40 +77,39 @@ export default function HomePage() {
 
   return (
     <div className="home">
-      <MapView selectedId={selected?.id ?? null} onSelect={setSelectedId} onPlacesChange={setRestaurants} visibleIds={places.map((p) => p.id)} onStatusChange={setMapStatus} locationAddress={locationAddress} searchRequest={searchRequest} radiusMiles={maxDistance} />
+      <MapView
+        selectedId={selected?.id ?? null}
+        hoveredId={hoveredId}
+        allergies={filters.allergies}
+        visibleIds={visibleIds}
+        locationAddress={locationAddress}
+        searchRequest={searchRequest}
+        radiusMiles={maxDistance}
+        onSelect={setSelectedId}
+        onHover={setHoveredId}
+        onPlacesChange={setRestaurants}
+        onStatusChange={setMapStatus}
+      />
 
       {selected ? (
         <PlacePanel
           place={selected}
+          allergies={filters.allergies}
           isFavorite={favorites.has(selected.id)}
           onToggleFavorite={() => toggleFavorite(selected.id)}
           onClose={() => setSelectedId(null)}
         />
       ) : (
-        <aside className="place results" aria-label="Restaurant results">
-          <h2>Nearby restaurants</h2>
-          <p className="results__summary" role="status">
-            {mapStatus === 'loading' ? 'Finding restaurants nearby…' : `${places.length} restaurant${places.length === 1 ? '' : 's'} within ${maxDistance} miles`}
-          </p>
-          {mapStatus === 'error' ? (
-            <p className="place__note" role="alert">Restaurants couldn’t load. Please try searching again.</p>
-          ) : mapStatus !== 'loading' && places.length === 0 ? (
-            <p className="place__note">{restaurants.length ? 'No restaurants match your filters. Try changing them.' : 'No restaurants found for this search or area.'}</p>
-          ) : null}
-          <ul className="results__list">
-            {places.map((place) => (
-              <li key={place.id}>
-                <button className="results__card" type="button" onClick={() => setSelectedId(place.id)}>
-                  <span className="results__name">{place.name}</span>
-                  <span className="results__meta">{place.rating != null ? `★ ${place.rating.toFixed(1)} (${place.reviewCount} reviews)` : 'No ratings yet'}</span>
-                  <span className="results__meta">{place.cuisine}{place.price ? ` · ${place.price}` : ''}</span>
-                  <span className="results__address">{place.address}</span>
-                  <span className="results__link">View restaurant →</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </aside>
+        <RestaurantList
+          places={places}
+          total={restaurants.length}
+          allergies={filters.allergies}
+          status={mapStatus}
+          radiusMiles={maxDistance}
+          hoveredId={hoveredId}
+          onSelect={setSelectedId}
+          onHover={setHoveredId}
+        />
       )}
 
       <header className="home__bar">
@@ -123,7 +131,8 @@ export default function HomePage() {
               const value = e.target.value;
               setQuery(value);
               if (!value.trim()) {
-                setSearchRequest({ query: '' });
+                // Back to the nearby list, but only once — not on every keystroke in an empty box.
+                setSearchRequest((prev) => (prev.query ? { query: '', id: prev.id + 1 } : prev));
                 setSelectedId(null);
               }
             }}
