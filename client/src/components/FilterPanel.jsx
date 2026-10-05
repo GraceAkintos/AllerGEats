@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ALLERGENS } from '../../../shared/allergens.mjs';
-import { DISTANCE_OPTIONS } from '../constants/distances.js';
+import { DEFAULT_DISTANCE_ID, DISTANCE_OPTIONS } from '../constants/distances.js';
 
 // Filter icon button + dropdown, meant to sit at the end of the search bar.
 // `filters` is { allergies: string[], maxDistanceId: string }, owned by the parent (HomePage).
 export default function FilterPanel({ filters, onChange, onClear }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
-  const activeCount = filters.allergies.length + (filters.maxDistanceId !== 'any' ? 1 : 0);
+  const activeCount = filters.allergies.length + (filters.maxDistanceId !== DEFAULT_DISTANCE_ID ? 1 : 0);
 
   useEffect(() => {
     if (!open) return undefined;
