@@ -11,8 +11,8 @@ const GENERIC_TYPES = new Set(['restaurant', 'food', 'point_of_interest', 'estab
 
 // Fields for the nearby search — enough for a pin and the panel's first paint.
 export const SEARCH_FIELDS = ['id', 'displayName', 'location', 'formattedAddress', 'rating', 'userRatingCount', 'priceLevel', 'types'];
-// Fetched once per place, the first time it's clicked (phone + reviews; open/closed comes from place.isOpen()).
-export const DETAIL_FIELDS = ['nationalPhoneNumber', 'reviews', 'regularOpeningHours'];
+// Fetched once per place, the first time it's clicked (phone + Google Maps review link; open/closed comes from place.isOpen()).
+export const DETAIL_FIELDS = ['nationalPhoneNumber', 'googleMapsLinks', 'regularOpeningHours'];
 
 function toLatLng(location) {
   if (!location) return { lat: null, lng: null };
@@ -45,8 +45,7 @@ export function placeToApp(place) {
     // these stay empty until a place is matched to a row in our restaurants database.
     accommodates: [],
     notes: 'Allergen info isn’t available for this restaurant yet. That will come from our own database once restaurants are matched to their Google listing.',
-    reviews: [],
-    detailsLoaded: false,
+    googleReviewsUrl: null,
   };
 }
 
@@ -66,14 +65,6 @@ export function mergePlaceDetails(appPlace, place) {
   return {
     ...appPlace,
     phone: place.nationalPhoneNumber ?? appPlace.phone,
-    reviews: (place.reviews ?? []).slice(0, 5).map((r, i) => ({
-      id: i + 1,
-      author: r.authorAttribution?.displayName ?? 'Google user',
-      rating: r.rating ?? null,
-      date: r.relativePublishTimeDescription ?? '',
-      avoids: [], // Google reviews don't tag allergens; this stays empty until reviews are our own.
-      text: r.text ?? '',
-    })),
-    detailsLoaded: true,
+    googleReviewsUrl: place.googleMapsLinks?.reviewsURI ?? appPlace.googleReviewsUrl,
   };
 }

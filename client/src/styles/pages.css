@@ -342,3 +342,20 @@
 .user-review-form__foot { display: flex; justify-content: space-between; gap: 8px; }
 .user-review-form__count { margin-top: 6px; font-size: 12px; color: var(--ink-soft); }
 .review__you { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #f1f3c8; color: var(--primary-dark); font-size: 11px; font-weight: 700; }
+
+/* Keep the map visible beside the restaurant results and details. */
+.home > .map { left: 432px; }
+.results__summary { margin: 10px 0 20px; color: var(--ink-soft); font-size: 14px; }
+.results__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.results__card { width: 100%; display: grid; gap: 6px; text-align: left; padding: 16px; background: #fff; border: 1px solid var(--lav-200); border-radius: 14px; color: var(--ink); font: inherit; cursor: pointer; }
+.results__card:hover { background: var(--lav-100); border-color: var(--primary); }
+.results__card:focus-visible, .map__pin-label:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.results__name { font-weight: 700; font-size: 18px; }
+.results__meta, .results__address { font-size: 13px; color: var(--ink-soft); }
+.results__link { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--primary); }
+@media (max-width: 700px) {
+  .home > .map { left: 0; bottom: 42svh; }
+  .results { height: 42svh; box-sizing: border-box; }
+}
+
+.map__search-area { position: absolute; z-index: 1; bottom: 24px; left: 50%; transform: translateX(-50%); box-shadow: var(--lift); white-space: nowrap; }

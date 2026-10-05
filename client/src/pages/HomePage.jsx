@@ -1,46 +1,52 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import FilterPanel from '../components/FilterPanel.jsx';
 import { useAuth } from '../components/auth-context.js';
 import Logo from '../components/Logo.jsx';
 import MapView from '../components/MapView.jsx';
 import NavMenu from '../components/NavMenu.jsx';
 import PlacePanel from '../components/PlacePanel.jsx';
+import { PreferencesContext } from '../components/preferences-context.js';
 import { useToast } from '../components/toast-context.js';
 import { navigate } from '../router/navigation.js';
-import { DISTANCE_OPTIONS } from '../constants/distances.js';
+import { DEFAULT_DISTANCE_ID, DISTANCE_OPTIONS } from '../constants/distances.js';
 
-const EMPTY_FILTERS = { allergies: [], maxDistanceId: 'any' };
+const EMPTY_FILTERS = { allergies: [], maxDistanceId: DEFAULT_DISTANCE_ID };
 
 export default function HomePage() {
   const toast = useToast();
   const { logout } = useAuth();
+  const { preferences } = useContext(PreferencesContext);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [favorites, setFavorites] = useState(() => new Set());
   const [restaurants, setRestaurants] = useState([]);
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  // Start each visit with the account's saved allergies. Filter edits stay local
+  // so changing or clearing a search doesn't overwrite account preferences.
+  const [filters, setFilters] = useState(() => ({
+    ...EMPTY_FILTERS,
+    allergies: [...(preferences?.allergies ?? [])],
+  }));
+  const [mapStatus, setMapStatus] = useState('loading');
+  const [searchRequest, setSearchRequest] = useState({ query: '' });
+  const locationAddress = preferences?.locationType === 'city'
+    ? `${preferences.city}, ${preferences.state}, USA`
+    : preferences?.zip ? `${preferences.zip}, USA` : '';
 
-  const maxDistance = DISTANCE_OPTIONS.find((d) => d.id === filters.maxDistanceId)?.maxMiles ?? null;
+  const maxDistance = DISTANCE_OPTIONS.find((d) => d.id === filters.maxDistanceId)?.maxMiles ?? 10;
 
-  // Restaurants now come live from Google (see MapView/src/utils/googlePlaces.js) instead of the
-  // placeholder PLACES list, so they don't have distanceMiles yet and accommodates is always empty
-  // until restaurants are matched to our own allergen data. Until then: a restaurant with no known
-  // distance always passes the distance filter (rather than being silently hidden), and the allergy
-  // filter will correctly show zero matches whenever an allergen is selected.
+  // Allergen data will come from our restaurant database; radius is enforced by MapView.
   const places = useMemo(
     () => restaurants.filter((p) =>
-      (filters.allergies.length === 0 || filters.allergies.every((a) => p.accommodates.includes(a))) &&
-      (maxDistance === null || p.distanceMiles == null || p.distanceMiles <= maxDistance)),
-    [restaurants, filters.allergies, maxDistance],
+      (filters.allergies.length === 0 || filters.allergies.every((a) => p.accommodates.includes(a)))),
+    [restaurants, filters.allergies],
   );
 
-  // Looked up from the full list, not the filtered one: every pin on the map stays clickable even
-  // if the filters would otherwise hide it, since MapView isn't told about the filters (yet).
-  const selected = restaurants.find((p) => p.id === selectedId) ?? null;
+  const selected = places.find((p) => p.id === selectedId) ?? null;
 
   const onSearch = (e) => {
     e.preventDefault();
-    // No Places API text search yet: this will search restaurants once that's connected.
+    setSearchRequest({ query: query.trim() });
+    setSelectedId(null);
   };
 
   const toggleFavorite = (id) => {
@@ -62,18 +68,41 @@ export default function HomePage() {
 
   return (
     <div className="home">
-      <MapView selectedId={selectedId} onSelect={setSelectedId} onPlacesChange={setRestaurants} />
+      <MapView selectedId={selected?.id ?? null} onSelect={setSelectedId} onPlacesChange={setRestaurants} visibleIds={places.map((p) => p.id)} onStatusChange={setMapStatus} locationAddress={locationAddress} searchRequest={searchRequest} radiusMiles={maxDistance} />
 
-      {selected && (
+      {selected ? (
         <PlacePanel
           place={selected}
           isFavorite={favorites.has(selected.id)}
           onToggleFavorite={() => toggleFavorite(selected.id)}
           onClose={() => setSelectedId(null)}
         />
+      ) : (
+        <aside className="place results" aria-label="Restaurant results">
+          <h2>Nearby restaurants</h2>
+          <p className="results__summary" role="status">
+            {mapStatus === 'loading' ? 'Finding restaurants nearby…' : `${places.length} restaurant${places.length === 1 ? '' : 's'} within ${maxDistance} miles`}
+          </p>
+          {mapStatus === 'error' ? (
+            <p className="place__note" role="alert">Restaurants couldn’t load. Please try searching again.</p>
+          ) : mapStatus !== 'loading' && places.length === 0 ? (
+            <p className="place__note">{restaurants.length ? 'No restaurants match your filters. Try changing them.' : 'No restaurants found for this search or area.'}</p>
+          ) : null}
+          <ul className="results__list">
+            {places.map((place) => (
+              <li key={place.id}>
+                <button className="results__card" type="button" onClick={() => setSelectedId(place.id)}>
+                  <span className="results__name">{place.name}</span>
+                  <span className="results__meta">{place.rating != null ? `★ ${place.rating.toFixed(1)} (${place.reviewCount} reviews)` : 'No ratings yet'}</span>
+                  <span className="results__meta">{place.cuisine}{place.price ? ` · ${place.price}` : ''}</span>
+                  <span className="results__address">{place.address}</span>
+                  <span className="results__link">View restaurant →</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
       )}
-
-      {restaurants.length > 0 && places.length === 0 && <p className="home__empty">No restaurants match your filters.</p>}
 
       <header className="home__bar">
         <div className="home__brand"><Logo /></div>
@@ -90,7 +119,14 @@ export default function HomePage() {
             placeholder="Search restaurants or places"
             autoComplete="off"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              setQuery(value);
+              if (!value.trim()) {
+                setSearchRequest({ query: '' });
+                setSelectedId(null);
+              }
+            }}
           />
           <FilterPanel filters={filters} onChange={setFilters} onClear={() => setFilters(EMPTY_FILTERS)} />
           <button className="btn btn--primary" type="submit">Search</button>

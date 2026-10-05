@@ -1,8 +1,6 @@
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { ALLERGENS } from '../../../shared/allergens.mjs';
-import { PreferencesContext } from './preferences-context.js';
 import UserReviews from './UserReviews.jsx';
-import { filterReviewsByAllergies } from '../utils/reviewFilter.js';
 
 const ICONS = {
   pin: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
@@ -33,20 +31,9 @@ function Stars({ value }) {
 
 const allergenById = Object.fromEntries(ALLERGENS.map((a) => [a.id, a]));
 const allergenLabel = (id) => allergenById[id]?.label ?? id;
-const allergenLabels = Object.fromEntries(ALLERGENS.map((a) => [a.id, a.label]));
-const NO_ALLERGIES = [];
-
-// Google-Maps-style details sidebar for the selected place. Static text for now.
+// Restaurant information and links for the selected Google place.
 export default function PlacePanel({ place, isFavorite, onToggleFavorite, onClose }) {
   const panelRef = useRef(null);
-
-  // Reviews follow the allergies saved in Profile / Edit Preferences; empty means no filtering.
-  const allergies = useContext(PreferencesContext)?.preferences?.allergies ?? NO_ALLERGIES;
-  const visibleReviews = useMemo(
-    () => filterReviewsByAllergies(place.reviews, allergies, allergenLabels),
-    [place.reviews, allergies],
-  );
-  const isFiltering = allergies.length > 0;
 
   // Move focus into the panel when a place is picked, and let Escape close it.
   useEffect(() => {
@@ -68,6 +55,9 @@ export default function PlacePanel({ place, isFavorite, onToggleFavorite, onClos
     : encodeURIComponent(`${place.name}, ${place.address}`);
   const directionsHref = `https://www.google.com/maps/dir/?api=1&destination=${destination}&destination_place_id=${place.id}`;
 
+  const reviewsHref = place.googleReviewsUrl
+    ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.name}, ${place.address}`)}&query_place_id=${encodeURIComponent(place.id)}`;
+
   return (
     <aside className="place" ref={panelRef} tabIndex={-1} aria-label={`${place.name} details`}>
       <div className="place__head">
@@ -86,7 +76,7 @@ export default function PlacePanel({ place, isFavorite, onToggleFavorite, onClos
           </div>
           <p className="place__sub">{place.cuisine}{place.price ? ` · ${place.price}` : ''}</p>
         </div>
-        <button className="place__close" type="button" aria-label="Close details" onClick={onClose}>×</button>
+        <button className="place__close" type="button" aria-label="Back to restaurant results" onClick={onClose}>←</button>
       </div>
 
       <div className="place__actions">
@@ -118,34 +108,10 @@ export default function PlacePanel({ place, isFavorite, onToggleFavorite, onClos
 
       <section className="place__section" aria-labelledby="place-reviews">
         <h3 id="place-reviews">Google Reviews</h3>
-        {isFiltering && place.reviews.length > 0 && (
-          <p className="place__filter-note">
-            Showing {visibleReviews.length} of {place.reviews.length} reviews that match your allergy preferences ({allergies.map(allergenLabel).join(', ')}).
-          </p>
-        )}
-        {visibleReviews.length > 0 ? (
-          <ul className="reviews">
-            {visibleReviews.map((r) => (
-              <li key={r.id} className="review">
-                <div className="review__top">
-                  <strong>{r.author}</strong>
-                  <span>{r.date}</span>
-                </div>
-                <Stars value={r.rating} />
-                {r.avoids.length > 0 && (
-                  <p className="review__avoids">Avoids: {r.avoids.map(allergenLabel).join(', ')}</p>
-                )}
-                <p>{r.text}</p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="place__note">
-            {place.reviews.length > 0
-              ? 'No reviews match your allergy preferences.'
-              : place.detailsLoaded ? 'No reviews yet.' : 'Loading reviews…'}
-          </p>
-        )}
+        <p className="place__note">Read this restaurant’s reviews on Google Maps.</p>
+        <a className="btn btn--secondary" href={reviewsHref} target="_blank" rel="noopener noreferrer">
+          View reviews on Google Maps ↗
+        </a>
       </section>
 
       <UserReviews key={place.id} placeId={place.id} />
