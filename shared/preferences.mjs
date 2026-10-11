@@ -1,16 +1,17 @@
-import { ALLERGENS } from './allergens.mjs';
 export const EMPTY_PREFERENCES = { locationType: 'zip', zip: '', city: '', state: '', allergies: [] };
 
 const STATES = new Set('AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC AS GU MP PR VI'.split(' '));
 
-export function validatePreferences(values) {
+// `allergenIds` are the supported allergy ids (from the allergens table, via GET /api/allergens).
+// Without them, allergies are only checked for shape — the server always passes them when saving.
+export function validatePreferences(values, allergenIds = null) {
   const errors = {};
   if (!values || ['locationType', 'zip', 'city', 'state'].some(key => typeof values[key] !== 'string')) {
     return { locationType: 'Enter a valid location' };
   }
   if (values.city.length > 100) errors.city = 'City must be 100 characters or fewer';
-  if (!Array.isArray(values.allergies) || values.allergies.length > ALLERGENS.length ||
-      values.allergies.some(id => !ALLERGENS.some(allergen => allergen.id === id))) {
+  if (!Array.isArray(values.allergies) || values.allergies.some(id => typeof id !== 'string') ||
+      (allergenIds && (values.allergies.length > allergenIds.length || values.allergies.some(id => !allergenIds.includes(id))))) {
     errors.allergies = 'Choose supported allergy preferences';
   }
   if (values.locationType === 'zip') {

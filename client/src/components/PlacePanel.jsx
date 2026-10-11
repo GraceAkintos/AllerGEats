@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ALLERGENS } from '../../../shared/allergens.mjs';
-import { ACCOMMODATION_NAMES } from '../constants/accommodations.js';
+import { useAllergens } from './allergens-context.js';
+import { accommodationName } from '../constants/allergenDisplay.js';
 import UserReviews from './UserReviews.jsx';
 
 const ICONS = {
@@ -32,14 +32,12 @@ function Stars({ value }) {
   );
 }
 
-const allergenById = Object.fromEntries(ALLERGENS.map((a) => [a.id, a]));
-const allergenLabel = (id) => allergenById[id]?.label ?? id;
-
 // Restaurant information and links for the selected Google place. It replaces the results list
 // beside the map (← goes back to it). On phones it's a bottom sheet: drag the handle up to expand
 // it, down to shrink or close it.
 export default function PlacePanel({ place, allergies, isFavorite, onToggleFavorite, onClose }) {
   const panelRef = useRef(null);
+  const { labelFor } = useAllergens();
   const dragRef = useRef(null); // { startY } while the sheet's handle is being dragged
   const [expanded, setExpanded] = useState(false);
   const [dragY, setDragY] = useState(0);
@@ -155,12 +153,12 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
               return (
                 <li key={id} className={ok ? 'is-ok' : 'is-unknown'}>
                   <Icon name={ok ? 'check' : 'unknown'} />
-                  {ok ? ACCOMMODATION_NAMES[id] ?? allergenLabel(id) : `${allergenLabel(id)}: not confirmed`}
+                  {ok ? accommodationName(id, labelFor(id)) : `${labelFor(id)}: not confirmed`}
                 </li>
               );
             })}
             {others.map((id) => (
-              <li key={id} className="is-other"><Icon name="check" /> {ACCOMMODATION_NAMES[id] ?? allergenLabel(id)}</li>
+              <li key={id} className="is-other"><Icon name="check" /> {accommodationName(id, labelFor(id))}</li>
             ))}
           </ul>
         )}

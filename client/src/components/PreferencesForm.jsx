@@ -1,13 +1,19 @@
-import { useId } from 'react';
+import { useCallback, useId } from 'react';
 import Field from './Field.jsx';
-import { ALLERGENS } from '../../../shared/allergens.mjs';
+import { useAllergens } from './allergens-context.js';
 import { useForm } from '../utils/useForm.js';
 import { EMPTY_PREFERENCES, normalizePreferences, validatePreferences } from '../../../shared/preferences.mjs';
 
 // Initial values are read on mount. The parent owns saving and navigation.
 export default function PreferencesForm({ initialValues = EMPTY_PREFERENCES, onSubmit, submitLabel = 'Save changes', pending = false }) {
   const id = useId();
-  const form = useForm(initialValues, validatePreferences);
+  const { allergens, status: allergensStatus } = useAllergens();
+  // Check allergies against the allergens table once it has loaded (the server checks again on save).
+  const validate = useCallback(
+    (values) => validatePreferences(values, allergensStatus === 'ready' ? allergens.map((a) => a.id) : null),
+    [allergens, allergensStatus],
+  );
+  const form = useForm(initialValues, validate);
   const { locationType, allergies } = form.values;
 
   const toggleAllergen = (allergen) => form.setField('allergies',
@@ -39,11 +45,13 @@ export default function PreferencesForm({ initialValues = EMPTY_PREFERENCES, onS
       <fieldset disabled={pending} className="allergens" aria-describedby={`${id}-allergy-hint`}>
         <legend>Which food allergies should we consider?</legend>
         <p className="preferences-form__hint" id={`${id}-allergy-hint`}>Select all that apply, or leave these blank.</p>
+        {allergensStatus === 'loading' && <p className="preferences-form__hint">Loading allergies…</p>}
+        {allergensStatus === 'error' && <p className="preferences-form__hint">Couldn’t load the allergy list. Refresh the page to try again.</p>}
         <div className="chips">
-          {ALLERGENS.map((allergen) => (
+          {allergens.map((allergen) => (
             <label key={allergen.id} className="chip">
               <input type="checkbox" name="allergies" value={allergen.id} checked={allergies.includes(allergen.id)} onChange={() => toggleAllergen(allergen.id)} />
-              <span><span aria-hidden="true">{allergen.emoji}</span> {allergen.label}</span>
+              <span>{allergen.label}</span>
             </label>
           ))}
         </div>

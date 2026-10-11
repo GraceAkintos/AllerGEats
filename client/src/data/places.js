@@ -4,7 +4,7 @@
 //   lat / lng   marker position on the map (see MapView.jsx) — unused now that HomePage gets real
 //               restaurants from Google (src/utils/googlePlaces.js); kept for reference/tests
 //   distanceMiles  made-up straight-line distance from the user, in miles (swap for a real calculation once geocoding is connected)
-//   accommodates   allergen ids from shared/allergens.mjs that the restaurant says it can cater to
+//   accommodates   allergen ids (from the allergens table, see GET /api/allergens) that the restaurant says it can cater to
 //   reviews[].avoids   allergen ids the reviewer avoids, so readers can weigh the review
 export const PLACES = [
   {

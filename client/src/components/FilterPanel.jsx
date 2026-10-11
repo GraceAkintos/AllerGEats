@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ALLERGENS } from '../../../shared/allergens.mjs';
+import { useAllergens } from './allergens-context.js';
 import { DEFAULT_DISTANCE_ID, DISTANCE_OPTIONS } from '../constants/distances.js';
 
 // Filter icon button + dropdown, meant to sit at the end of the search bar.
@@ -7,6 +7,7 @@ import { DEFAULT_DISTANCE_ID, DISTANCE_OPTIONS } from '../constants/distances.js
 export default function FilterPanel({ filters, onChange, onClear }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
+  const { allergens, status: allergensStatus } = useAllergens();
   const activeCount = filters.allergies.length + (filters.maxDistanceId !== DEFAULT_DISTANCE_ID ? 1 : 0);
 
   useEffect(() => {
@@ -52,11 +53,13 @@ export default function FilterPanel({ filters, onChange, onClear }) {
         <div className="filter__panel" id="search-filter-panel">
           <fieldset className="filter__section">
             <legend>Food allergies</legend>
+            {allergensStatus === 'loading' && <p className="filter__note">Loading allergies…</p>}
+            {allergensStatus === 'error' && <p className="filter__note">Couldn’t load allergies. Refresh to try again.</p>}
             <div className="chips">
-              {ALLERGENS.map((a) => (
+              {allergens.map((a) => (
                 <label key={a.id} className="chip">
                   <input type="checkbox" checked={filters.allergies.includes(a.id)} onChange={() => toggleAllergen(a.id)} />
-                  <span><span aria-hidden="true">{a.emoji}</span> {a.label}</span>
+                  <span>{a.label}</span>
                 </label>
               ))}
             </div>

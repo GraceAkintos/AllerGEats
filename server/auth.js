@@ -1,6 +1,7 @@
 const { randomBytes, scrypt, timingSafeEqual, createHash } = require('node:crypto');
 const { promisify } = require('node:util');
 const express = require('express');
+const { listAllergens } = require('./allergens');
 const derive = promisify(scrypt);
 const COOKIE = 'allerg_session';
 const TTL = 7 * 24 * 60 * 60 * 1000;
@@ -178,7 +179,9 @@ function createAuthRouter(db, { origin = 'http://localhost:3000', production = f
   });
   router.post('/preferences', requireSession, async (req, res) => {
     const { validatePreferences, serializePreferences } = await import('../shared/preferences.mjs');
-    const errors = validatePreferences(req.body);
+    // Allergies must be ones in the allergens table.
+    const allergenIds = (await listAllergens(db)).map(allergen => allergen.id);
+    const errors = validatePreferences(req.body, allergenIds);
     if (Object.keys(errors).length) return res.status(400).json({ message: Object.values(errors)[0], errors });
     let preferences;
     try { preferences = serializePreferences(req.body); }
