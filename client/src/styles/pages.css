@@ -335,6 +335,7 @@
 .filter__panel { position: absolute; z-index: 3; top: calc(100% + 8px); left: 0; width: 300px; max-width: calc(100vw - 32px); padding: 16px; display: grid; gap: 16px; background: #fff; border: 1.5px solid var(--lav-200); border-radius: 16px; box-shadow: var(--lift); }
 .filter__section { margin: 0; padding: 0; border: 0; min-width: 0; }
 .filter__section legend { padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.filter__note { margin: 0 0 8px; font-size: 13px; color: var(--ink-soft); }
 .filter__radios { display: grid; gap: 8px; }
 .filter__radio { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .filter__actions { display: flex; justify-content: space-between; gap: 8px; }

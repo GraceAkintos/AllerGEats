@@ -3,6 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const db = require("./db");
+const { listAllergens } = require("./allergens");
 
 const { createAuthRouter } = require("./auth");
 const app = express();
@@ -26,6 +27,16 @@ app.get("/api/restaurants", async (req, res) => {
     res.status(500).json({
       message: "Database error",
     });
+  }
+});
+
+// The supported allergies, from the allergens table: [{ id: "nuts", allergenId: 4, label: "Nuts" }].
+app.get("/api/allergens", async (req, res) => {
+  try {
+    res.json({ allergens: await listAllergens(db) });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Database error" });
   }
 });
 

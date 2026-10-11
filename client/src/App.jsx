@@ -1,4 +1,5 @@
 import Profile from './pages/account/Profile.jsx';
+import AllergensProvider from './components/AllergensProvider.jsx';
 import AuthProvider from './components/AuthProvider.jsx';
 import RequireAuth from './components/RequireAuth.jsx';
 import { useAuth } from './components/auth-context.js';
@@ -44,7 +45,9 @@ export default function App() {
   return (
     <ToastProvider>
       <AuthProvider>
-        <AccountPages />
+        <AllergensProvider>
+          <AccountPages />
+        </AllergensProvider>
       </AuthProvider>
     </ToastProvider>
   );
