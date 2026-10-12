@@ -416,3 +416,20 @@
   .results { height: 42svh; box-sizing: border-box; }
 }
 
+/* ---------- Favorites page ---------- */
+.favs { min-height: 100svh; background: var(--lav-100); font-family: var(--font-body); color: var(--ink); line-height: 1.5; }
+.favs__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 24px; }
+.favs__main { max-width: 760px; margin: 0 auto; padding: 8px 24px 56px; }
+.favs h1 { margin: 0; font-family: var(--font-display); font-size: 34px; letter-spacing: -0.02em; line-height: 1.1; }
+.favs__summary { margin: 8px 0 24px; color: var(--ink-soft); font-size: 14px; }
+.favs__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.favs__card { display: grid; gap: 6px; padding: 18px; background: #fff; border: 1px solid var(--lav-200); border-radius: 14px; }
+.favs__card h2 { margin: 0; font-family: var(--font-body); }
+.favs__actions { display: flex; gap: 10px; margin-top: 10px; }
+.favs__empty { display: grid; justify-items: center; gap: 14px; padding: 48px 24px; text-align: center; background: #fff; border: 1px dashed var(--lav-300); border-radius: 18px; color: var(--ink-soft); }
+.favs__empty svg { color: var(--red); }
+@media (max-width: 560px) {
+  .favs__bar { padding: 12px 16px; }
+  .favs__main { padding: 8px 16px 40px; }
+  .favs__actions .btn { flex: 1; }
+}
