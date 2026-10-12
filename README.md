@@ -43,3 +43,16 @@ The frontend uses browser history with clean paths such as `/register`,
 Vite handles direct links and refreshes during local development.
 
 When deploying `client/dist`, configure the frontend host to serve `index.html` for application routes that do not match a static file. Keep API routes separate from this fallback. Otherwise, refreshing or directly opening a nested URL can return a 404. The Express server currently serves only the API.
+## Restaurant reviews
+
+Reviews are saved in MySQL `allergen_report`, with one allergen per review.
+The API derives the author from the login session. Run `node migrate-reviews.js`
+from `server` with your database environment configured before deploying this change.
+The repeatable migration adds a nullable 1–5 `rating` column (older reports have no
+stars) and an index for restaurant/date lookups. Restart the API after deploying.
+
+`GET /api/restaurants/:googlePlaceId/reviews` lists reports newest first;
+`POST` to that URL accepts `{ "allergenId": 2, "rating": 4, "comment": "Helpful staff" }`
+and requires a login session. Restaurants must first be saved by the existing
+map search sync. Browser-only reviews are not automatically imported because they
+have no allergen association. Run API tests with `node --test reviews.test.js` in `server`.
