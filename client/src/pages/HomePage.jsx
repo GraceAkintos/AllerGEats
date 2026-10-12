@@ -9,6 +9,7 @@ import { PreferencesContext } from '../components/preferences-context.js';
 import RestaurantList from '../components/RestaurantList.jsx';
 import { useToast } from '../components/toast-context.js';
 import { navigate } from '../router/navigation.js';
+import { useFavorites } from '../utils/useFavorites.js';
 import { DEFAULT_DISTANCE_ID, DISTANCE_OPTIONS } from '../constants/distances.js';
 import { matchedAllergies } from '../utils/mapLayout.js';
 
@@ -16,12 +17,12 @@ const EMPTY_FILTERS = { allergies: [], maxDistanceId: DEFAULT_DISTANCE_ID };
 
 export default function HomePage() {
   const toast = useToast();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const { preferences } = useContext(PreferencesContext);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [hoveredId, setHoveredId] = useState(null);
-  const [favorites, setFavorites] = useState(() => new Set());
+  const { isFavorite, toggleFavorite: toggleSaved } = useFavorites(user.id);
   const [restaurants, setRestaurants] = useState([]);
   // Start each visit with the account's saved allergies. Filter edits stay local
   // so changing or clearing a search doesn't overwrite account preferences.
@@ -58,13 +59,8 @@ export default function HomePage() {
     setSelectedId(null);
   };
 
-  const toggleFavorite = (id) => {
-    setFavorites((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggleFavorite = (place) => {
+    toast.success(toggleSaved(place) ? 'Added to favorites' : 'Removed from favorites');
   };
 
   const onSignOut = async () => {
@@ -95,8 +91,8 @@ export default function HomePage() {
         <PlacePanel
           place={selected}
           allergies={filters.allergies}
-          isFavorite={favorites.has(selected.id)}
-          onToggleFavorite={() => toggleFavorite(selected.id)}
+          isFavorite={isFavorite(selected.id)}
+          onToggleFavorite={() => toggleFavorite(selected)}
           onClose={() => setSelectedId(null)}
         />
       ) : (

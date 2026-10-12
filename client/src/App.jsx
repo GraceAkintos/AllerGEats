@@ -15,6 +15,7 @@ import ForgotPassword from './pages/auth/ForgotPassword.jsx';
 import Preferences, { AccountPreferences } from './pages/Preferences.jsx';
 import RestaurantsPage from './pages/RestaurantsPage.jsx';
 import HomePage from './pages/HomePage.jsx';
+import FavoritesPage from './pages/FavoritesPage.jsx';
 
 const protectedPage = (Page) => function ProtectedPage() {
   return <RequireAuth><Page /></RequireAuth>;
@@ -30,6 +31,7 @@ const ROUTES = {
   '/profile': protectedPage(Profile),
   '/restaurants': RestaurantsPage,
   '/home': protectedPage(HomePage),
+  '/favorites': protectedPage(FavoritesPage),
 };
 
 function AccountPages() {
