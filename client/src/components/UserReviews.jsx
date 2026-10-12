@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { useAllergens } from './allergens-context.js';
 import { useAuth } from './auth-context.js';
 import { useToast } from './toast-context.js';
 import { MAX_COMMENT_LENGTH, createUserReview, listUserReviews, validateUserReview } from '../utils/userReviews.js';
@@ -43,6 +44,8 @@ function StarPicker({ value, onChange, error, describedBy }) {
 // Reviews written by people using AllerG Eats, shown below the Google reviews.
 export default function UserReviews({ placeId }) {
   const { user } = useAuth();
+  const { allergens, status: allergenStatus } = useAllergens();
+  const [allergenId, setAllergenId] = useState(0);
   const toast = useToast();
   const id = useId();
   const [reviews, setReviews] = useState([]);
@@ -63,12 +66,12 @@ export default function UserReviews({ placeId }) {
   const onSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
-    const found = validateUserReview({ rating, comment });
+    const found = validateUserReview({ rating, comment, allergenId });
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     setSubmitting(true);
     try {
-      const review = await createUserReview(placeId, { userId: user.id, author: user.name, rating, comment });
+      const review = await createUserReview(placeId, { rating, comment, allergenId });
       setReviews((prev) => [review, ...prev]);
       setRating(0);
       setComment('');
@@ -84,9 +87,25 @@ export default function UserReviews({ placeId }) {
     <section className="place__section" aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>User Reviews</h3>
 
-      <form className="user-review-form" noValidate onSubmit={onSubmit}>
+      {user ? <form className="user-review-form" noValidate onSubmit={onSubmit}>
+        <div className={`field${errors.allergenId ? ' field--error' : ''}`}>
+          <label htmlFor={`${id}-allergen`}>Allergy/Dietary Preference for the review</label>
+          <div className="field__control">
+          <select required id={`${id}-allergen`} value={allergenId || ''} disabled={submitting || allergenStatus !== 'ready'}
+            aria-invalid={Boolean(errors.allergenId)} aria-describedby={errors.allergenId ? `${id}-allergen-error` : undefined}
+            onChange={(e) => { setAllergenId(Number(e.target.value)); setErrors((p) => ({ ...p, allergenId: undefined })); }}>
+            <option value="" disabled>Choose an allergen</option>
+            {allergens.map((a) => <option key={a.allergenId} value={a.allergenId}>{a.label}</option>)}
+          </select>
+          <svg className="field__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+          </div>
+          {errors.allergenId && <p className="field__error" id={`${id}-allergen-error`} role="alert">{errors.allergenId}</p>}
+          {allergenStatus === 'error' && <p role="alert">Couldn’t load allergens. Reload to try again.</p>}
+        </div>
         <div className="user-review-form__rating">
-          <span className="user-review-form__label">Your rating</span>
+          <span className="user-review-form__label">How well did they handle your allergy/dietary preference</span>
           <StarPicker value={rating} error={errors.rating} describedBy={errors.rating ? `${id}-rating-error` : undefined} onChange={(n) => { setRating(n); setErrors((p) => ({ ...p, rating: undefined })); }} />
           {errors.rating && <p className="field__error" id={`${id}-rating-error`} role="alert">{errors.rating}</p>}
         </div>
@@ -111,8 +130,8 @@ export default function UserReviews({ placeId }) {
           </div>
         </div>
 
-        <button className="btn btn--primary" type="submit" disabled={submitting}>{submitting ? 'Posting…' : 'Post review'}</button>
-      </form>
+        <button className="btn btn--primary" type="submit" disabled={submitting || allergenStatus !== 'ready'}>{submitting ? 'Posting…' : 'Post review'}</button>
+      </form> : <p className="place__note">Log in to post a review.</p>}
 
       {status === 'loading' && <p className="place__note">Loading reviews…</p>}
       {status === 'error' && <p className="place__note" role="alert">Couldn’t load user reviews. Please try again.</p>}
@@ -125,7 +144,8 @@ export default function UserReviews({ placeId }) {
                 <strong>{r.author}{r.userId === user?.id && <span className="review__you">You</span>}</strong>
                 <span>{formatDate(r.createdAt)}</span>
               </div>
-              <StarsDisplay value={r.rating} />
+              {r.rating != null && <StarsDisplay value={r.rating} />}
+              <p className="place__note">Allergen: {r.allergen}</p>
               <p>{r.comment}</p>
             </li>
           ))}

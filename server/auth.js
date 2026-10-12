@@ -27,8 +27,23 @@ function sessionToken(req) {
   const value = (req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
   return /^[a-f0-9]{64}$/.test(value || '') ? value : null;
 }
+function createRequireSession(db) {
+  async function requireSession(req, res, next) {
+    const token = sessionToken(req);
+    if (token) {
+      const [rows] = await db.execute('SELECT u.* FROM users u JOIN auth_sessions s ON s.user_id = u.user_id WHERE s.token_hash = ? AND s.expires_at > ?', [digest(token), new Date()]);
+      if (rows[0]) {
+        req.user = rows[0];
+        return next();
+      }
+    }
+    res.status(401).json({ message: 'Please log in.' });
+  }
+  return requireSession;
+}
 function createAuthRouter(db, { origin = 'http://localhost:3000', production = false } = {}) {
   const router = express.Router();
+  const requireSession = createRequireSession(db);
   const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: production, path: '/' };
   // Single-process throttle. Use a shared limiter before running multiple API instances.
   const attempts = new Map();
@@ -111,17 +126,6 @@ function createAuthRouter(db, { origin = 'http://localhost:3000', production = f
     res.cookie(COOKIE, token, { ...cookieOptions, maxAge: TTL });
     res.json({ user: await publicUser(user) });
   });
-  async function requireSession(req, res, next) {
-    const token = sessionToken(req);
-    if (token) {
-      const [rows] = await db.execute('SELECT u.* FROM users u JOIN auth_sessions s ON s.user_id = u.user_id WHERE s.token_hash = ? AND s.expires_at > ?', [digest(token), new Date()]);
-      if (rows[0]) {
-        req.user = rows[0];
-        return next();
-      }
-    }
-    res.status(401).json({ message: 'Please log in.' });
-  }
   router.get('/me', requireSession, async (req, res) => {
     res.json({ user: await publicUser(req.user) });
   });
@@ -198,4 +202,4 @@ function createAuthRouter(db, { origin = 'http://localhost:3000', production = f
   });
   return router;
 }
-module.exports = { createAuthRouter, hashPassword, verifyPassword };
+module.exports = { createRequireSession, createAuthRouter, hashPassword, verifyPassword };
