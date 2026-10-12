@@ -243,7 +243,14 @@
   padding: 2px 5px; border: 1px solid var(--lav-300); border-radius: 5px; background: #fff;
   font: 700 10px/1.2 var(--font-body); color: var(--ink-soft); text-shadow: none;
 }
-.badge.is-match { border-color: var(--primary); background: var(--primary); color: #fff; }
+.badge.is-safe { border-color: var(--primary); background: var(--primary); color: #fff; }
+.badge.is-unsafe { border-color: var(--danger); background: var(--danger); color: #fff; }
+
+/* "Verified by restaurant": the restaurant reported its allergen safety and our team approved it */
+.verified-tag {
+  display: inline-flex; align-items: center; gap: 4px; justify-self: start; width: fit-content; margin-top: 4px; padding: 2px 8px;
+  border: 1px solid #b9d38a; border-radius: 999px; background: #eef5e0; color: var(--primary-dark); font: 700 11px/1.4 var(--font-body);
+}
 
 /* Results list cards: name with distance, and hover linked to the map's pins */
 .results__row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -262,13 +269,16 @@
 .place__open { color: var(--success); font-weight: 600; }
 .place__closed { color: var(--danger); font-weight: 600; }
 .place__allergies { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
-.place__allergies li { display: flex; align-items: center; gap: 10px; }
-.place__allergies .is-ok svg, .place__allergies .is-other svg { color: var(--success); }
-.place__allergies .is-ok { font-weight: 600; }
-.place__allergies .is-unknown { color: var(--ink-soft); }
-.place__caution h3 { display: flex; align-items: center; gap: 8px; }
-.place__caution h3 svg { color: #b77900; }
-.place__caution .place__note { margin-top: 0; }
+.place__allergies li { display: flex; align-items: flex-start; gap: 10px; }
+.place__allergies li svg { flex: none; margin-top: 2px; }
+.place__allergies li > span { display: grid; gap: 2px; }
+.place__allergies .is-safe svg { color: var(--success); }
+.place__allergies .is-unsafe svg { color: var(--danger); }
+.place__allergies .is-unverified { color: var(--ink-soft); }
+.place__allergy-status { font-size: 13px; font-weight: 600; }
+.place__allergies .is-safe .place__allergy-status { color: var(--success); }
+.place__allergies .is-unsafe .place__allergy-status { color: var(--danger); }
+.place__allergy-note { font-size: 13px; color: var(--ink-soft); }
 .place__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .place h2 { font-size: 26px; font-weight: 700; }
 .place__meta { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 14px; color: var(--ink-soft); }

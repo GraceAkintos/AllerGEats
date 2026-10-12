@@ -1,5 +1,6 @@
 import { useContext } from 'react';
 import AllergenBadges from '../components/AllergenBadges.jsx';
+import VerifiedTag from '../components/VerifiedTag.jsx';
 import { useAuth } from '../components/auth-context.js';
 import Logo from '../components/Logo.jsx';
 import { PreferencesContext } from '../components/preferences-context.js';
@@ -52,7 +53,8 @@ export default function FavoritesPage() {
                 <span className="results__meta">{place.rating != null ? `★ ${place.rating.toFixed(1)} (${place.reviewCount} reviews)` : 'No ratings yet'}</span>
                 <span className="results__meta">{place.cuisine}{place.price ? ` · ${place.price}` : ''}</span>
                 <span className="results__address">{place.address}</span>
-                <AllergenBadges accommodates={place.accommodates} allergies={allergies} />
+                {place.verification && <VerifiedTag />}
+                <AllergenBadges place={place} allergies={allergies} />
                 <div className="favs__actions">
                   <a className="btn btn--primary" href={directionsUrl(place)} target="_blank" rel="noopener noreferrer">Directions</a>
                   <button className="btn btn--secondary" type="button" aria-label={`Remove ${place.name} from favorites`} onClick={() => onRemove(place)}>Remove</button>

@@ -11,7 +11,7 @@ import { useToast } from '../components/toast-context.js';
 import { navigate } from '../router/navigation.js';
 import { useFavorites } from '../utils/useFavorites.js';
 import { DEFAULT_DISTANCE_ID, DISTANCE_OPTIONS } from '../constants/distances.js';
-import { matchedAllergies } from '../utils/mapLayout.js';
+import { isSafeFor, safeAllergies } from '../utils/verification.js';
 
 const EMPTY_FILTERS = { allergies: [], maxDistanceId: DEFAULT_DISTANCE_ID };
 
@@ -39,13 +39,14 @@ export default function HomePage() {
 
   const maxDistance = DISTANCE_OPTIONS.find((d) => d.id === filters.maxDistanceId)?.maxMiles ?? 10;
 
-  // Allergen data will come from our restaurant database; radius is enforced by MapView.
-  // Best allergy matches first, then nearest.
+  // Allergen data comes from restaurant verifications in our database; radius is enforced by MapView.
+  // With allergies picked, only restaurants verified safe for all of them show. Best allergy
+  // matches first, then nearest.
   const places = useMemo(
     () => restaurants
-      .filter((p) => filters.allergies.length === 0 || filters.allergies.every((a) => p.accommodates.includes(a)))
+      .filter((p) => filters.allergies.length === 0 || isSafeFor(p, filters.allergies))
       .sort((a, b) =>
-        matchedAllergies(b, filters.allergies).length - matchedAllergies(a, filters.allergies).length ||
+        safeAllergies(b, filters.allergies).length - safeAllergies(a, filters.allergies).length ||
         (a.distanceMiles ?? 1e9) - (b.distanceMiles ?? 1e9)),
     [restaurants, filters.allergies],
   );

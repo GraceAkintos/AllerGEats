@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAllergens } from './allergens-context.js';
-import { accommodationName } from '../constants/allergenDisplay.js';
+import VerifiedTag from './VerifiedTag.jsx';
+import { allergenNote, allergenStatus } from '../utils/verification.js';
 import UserReviews from './UserReviews.jsx';
 
 const ICONS = {
@@ -10,7 +11,7 @@ const ICONS = {
   directions: 'M4 12l16-8-8 16-2-6-6-2z',
   check: 'M5 12l5 5 9-10',
   unknown: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6M12 17h.01',
-  warning: 'M12 3l10 18H2L12 3zM12 10v4M12 17.5h.01',
+  cross: 'M6 6l12 12M18 6L6 18',
 };
 
 function Icon({ name, filled = false }) {
@@ -31,6 +32,9 @@ function Stars({ value }) {
     </span>
   );
 }
+
+const STATUS_ICON = { safe: 'check', unsafe: 'cross', unverified: 'unknown' };
+const STATUS_TEXT = { safe: 'Safe', unsafe: 'Not safe', unverified: 'Not verified' };
 
 // Restaurant information and links for the selected Google place. It replaces the results list
 // beside the map (← goes back to it). On phones it's a bottom sheet: drag the handle up to expand
@@ -85,8 +89,12 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
   const reviewsHref = place.googleReviewsUrl
     ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.name}, ${place.address}`)}&query_place_id=${encodeURIComponent(place.id)}`;
 
-  // The user's own allergies first (each confirmed or not), then anything else the restaurant offers.
-  const others = place.accommodates.filter((id) => !allergies.includes(id));
+  // The user's own allergies first (verified or not), then anything else the restaurant answered.
+  const answered = Object.keys(place.verification?.allergens ?? {});
+  const allergenRows = [...allergies, ...answered.filter((id) => !allergies.includes(id))];
+  const verifiedOn = place.verification?.verifiedAt
+    ? new Date(place.verification.verifiedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : null;
 
   return (
     <aside
@@ -112,6 +120,7 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
       <div className="place__head">
         <div>
           <h2>{place.name}</h2>
+          {place.verification && <VerifiedTag />}
           <div className="place__meta">
             {place.rating != null ? (
               <>
@@ -143,30 +152,31 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
       </div>
 
       <section className="place__section" aria-labelledby="place-allergens">
-        <h3 id="place-allergens">Allergy options</h3>
-        {allergies.length === 0 && place.accommodates.length === 0 ? (
-          <p className="place__note">No allergy information for this restaurant yet.</p>
+        <h3 id="place-allergens">Allergen safety</h3>
+        {allergenRows.length === 0 ? (
+          <p className="place__note">This restaurant hasn’t verified its allergen safety yet.</p>
         ) : (
           <ul className="place__allergies">
-            {allergies.map((id) => {
-              const ok = place.accommodates.includes(id);
+            {allergenRows.map((id) => {
+              const status = allergenStatus(place, id);
+              const note = allergenNote(place, id);
               return (
-                <li key={id} className={ok ? 'is-ok' : 'is-unknown'}>
-                  <Icon name={ok ? 'check' : 'unknown'} />
-                  {ok ? accommodationName(id, labelFor(id)) : `${labelFor(id)}: not confirmed`}
+                <li key={id} className={`is-${status}`}>
+                  <Icon name={STATUS_ICON[status]} />
+                  <span>
+                    <strong>{labelFor(id)}</strong> <span className="place__allergy-status">{STATUS_TEXT[status]}</span>
+                    {note && <span className="place__allergy-note">{note}</span>}
+                  </span>
                 </li>
               );
             })}
-            {others.map((id) => (
-              <li key={id} className="is-other"><Icon name="check" /> {accommodationName(id, labelFor(id))}</li>
-            ))}
           </ul>
         )}
-      </section>
-
-      <section className="place__section place__caution" aria-labelledby="place-cross">
-        <h3 id="place-cross"><Icon name="warning" /> Cross-contamination</h3>
-        <p className="place__note">{place.notes}</p>
+        <p className="place__note">
+          {place.verification
+            ? `Reported by the restaurant${verifiedOn ? ` · ${verifiedOn}` : ''}. Always confirm with staff before ordering.`
+            : 'Not verified means the restaurant hasn’t told us yet. Always confirm with staff before ordering.'}
+        </p>
       </section>
 
       <ul className="place__info">

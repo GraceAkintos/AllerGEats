@@ -3,9 +3,10 @@ import { GoogleMap, MarkerF, OverlayView, useJsApiLoader } from '@react-google-m
 import AllergenBadges from './AllergenBadges.jsx';
 import { GOOGLE_MAPS_LIBRARIES, GOOGLE_MAPS_LOADER_ID } from '../utils/googleMapsConfig.js';
 import { DETAIL_FIELDS, mergePlaceDetails, placeToApp, resolveOpenNow, SEARCH_FIELDS } from '../utils/googlePlaces.js';
-import { CLUSTER_MAX_ZOOM, isFullMatch, labelOffset, layoutMap, pinScale } from '../utils/mapLayout.js';
+import { CLUSTER_MAX_ZOOM, labelOffset, layoutMap, pinScale } from '../utils/mapLayout.js';
 import { syncRestaurants } from '../utils/restaurants.js';
 import { distanceMiles, searchBounds } from '../utils/searchDistance.js';
+import { isSafeFor, unsafeAllergies } from '../utils/verification.js';
 
 // Real map via the Google Maps JavaScript API, with real restaurants from the Places API (New)
 // (Nearby/Text Search for the pins, Place.fetchFields()/isOpen() for the selected restaurant panel).
@@ -40,7 +41,8 @@ const MAP_OPTIONS = {
 // A map pin drawn in a 24×36 box (tip at the bottom centre), so it can be recoloured and resized.
 const PIN_PATH = 'M12 0C5.37 0 0 5.37 0 12c0 8.6 10.4 22.2 11.2 23.5a1 1 0 0 0 1.6 0C13.6 34.2 24 20.6 24 12 24 5.37 18.63 0 12 0z';
 const PIN_RED = '#ea4335';
-const PIN_MATCH = '#476e00'; // --primary: restaurants that cater to all of the user's allergies
+const PIN_MATCH = '#476e00';  // --primary: verified safe for all of the user's allergies
+const PIN_UNSAFE = '#6b6b6b'; // verified not safe for at least one of the user's allergies
 
 const toLiteral = (latLng) => ({ lat: latLng.lat(), lng: latLng.lng() });
 
@@ -199,9 +201,17 @@ export default function MapView({
 
         // Save these restaurants to our database and tag each with its restaurant_id. The pins are
         // already showing, so if saving fails the map still works — the restaurants just lack an ID.
-        syncRestaurants(found).then((ids) => {
+        // The reply also carries each restaurant's verified allergen safety, if it has any.
+        syncRestaurants(found).then(({ ids, verifications }) => {
           if (cancelled) return;
-          setResults((prev) => ({ ...prev, list: prev.list.map((r) => ({ ...r, restaurantId: ids.get(r.id) ?? r.restaurantId ?? null })) }));
+          setResults((prev) => ({
+            ...prev,
+            list: prev.list.map((r) => ({
+              ...r,
+              restaurantId: ids.get(r.id) ?? r.restaurantId ?? null,
+              verification: verifications[r.id] ?? r.verification ?? null,
+            })),
+          }));
         }).catch((err) => console.error(err));
       } catch (error) {
         if (cancelled) return;
@@ -344,17 +354,18 @@ export default function MapView({
         {layout.pins.map((p) => {
           const isSelected = p.id === selectedId;
           const isHovered = p.id === hoveredId;
-          const match = isFullMatch(p, allergies);
+          const match = isSafeFor(p, allergies);
+          const unsafe = !match && unsafeAllergies(p, allergies).length > 0;
           const scale = pinScale(isSelected, isHovered);
           return (
             <MarkerF
               key={p.id}
               position={{ lat: p.lat, lng: p.lng }}
               title={p.name}
-              zIndex={isSelected ? 1000 : isHovered ? 999 : match ? 10 : 1}
+              zIndex={isSelected ? 1000 : isHovered ? 999 : match ? 10 : unsafe ? 0 : 1}
               icon={{
                 path: PIN_PATH,
-                fillColor: match ? PIN_MATCH : PIN_RED,
+                fillColor: match ? PIN_MATCH : unsafe ? PIN_UNSAFE : PIN_RED,
                 fillOpacity: 1,
                 strokeColor: isSelected ? '#2c2a1a' : '#fff',
                 strokeWeight: isSelected ? 2.5 : 1.5,
@@ -362,8 +373,8 @@ export default function MapView({
                 anchor: new Point(12, 36),
                 labelOrigin: new Point(12, 12),
               }}
-              label={match
-                ? { text: '✓', color: '#fff', fontSize: `${13 * scale}px`, fontWeight: '700' }
+              label={match || unsafe
+                ? { text: match ? '✓' : '✕', color: '#fff', fontSize: `${13 * scale}px`, fontWeight: '700' }
                 : { text: '●', color: '#8c1d14', fontSize: `${9 * scale}px` }}
               onClick={() => onSelect(p.id)}
               onMouseOver={() => onHover(p.id)}
@@ -383,7 +394,7 @@ export default function MapView({
             >
               <button
                 type="button"
-                className={`map__cluster${c.members.some((m) => isFullMatch(m, allergies)) ? ' has-match' : ''}`}
+                className={`map__cluster${c.members.some((m) => isSafeFor(m, allergies)) ? ' has-match' : ''}`}
                 style={{ width: size, height: size }}
                 aria-label={`${c.members.length} restaurants here. Zoom in.`}
                 onClick={(e) => { e.stopPropagation(); zoomIntoCluster(c); }}
@@ -413,7 +424,7 @@ export default function MapView({
                 onMouseLeave={() => onHover(null)}
               >
                 <span className="map__pin-name">{p.name}</span>
-                {layout.showBadges && <AllergenBadges accommodates={p.accommodates} allergies={allergies} />}
+                {layout.showBadges && <AllergenBadges place={p} allergies={allergies} />}
               </button>
             </OverlayView>
           );

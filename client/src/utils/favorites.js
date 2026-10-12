@@ -16,7 +16,7 @@ export function toFavorite(place) {
     address: place.address ?? '',
     lat: place.lat ?? null,
     lng: place.lng ?? null,
-    accommodates: Array.isArray(place.accommodates) ? place.accommodates : [],
+    verification: place.verification ?? null, // as it was when saved
     savedAt: Date.now(),
   };
 }

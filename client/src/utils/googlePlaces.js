@@ -43,8 +43,7 @@ export function placeToApp(place) {
     lng,
     // Allergen accommodations and reviewer allergen notes are our own app's data, not Google's —
     // these stay empty until a place is matched to a row in our restaurants database.
-    accommodates: [],
-    notes: 'Allergen info isn’t available for this restaurant yet. That will come from our own database once restaurants are matched to their Google listing.',
+    verification: null, // restaurant-verified allergen safety, filled in from our database (see utils/verification.js)
     googleReviewsUrl: null,
   };
 }

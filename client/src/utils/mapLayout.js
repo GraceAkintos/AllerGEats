@@ -3,6 +3,8 @@
 // allergen badges) up close. Names never overlap — a lower-priority name that would collide
 // with another name or pin is dropped, leaving that restaurant as a pin you can hover/click.
 
+import { badgeAllergies, safeAllergies } from './verification.js';
+
 // Google Maps zoom levels (higher = closer in).
 export const CLUSTER_MAX_ZOOM = 13; // at or below this, nearby pins merge into numbered clusters
 export const CLOSE_ZOOM = 16;       // at or above this, every name that fits, plus allergen badges
@@ -16,18 +18,13 @@ export const labelOffset = (scale, height) => ({ x: 12 * scale + 4, y: -24 * sca
 const LABEL_LINE_PX = 16;
 const BADGE_ROW_PX = 18;
 
-// The user's allergies this restaurant says it can cater to.
-export const matchedAllergies = (place, allergies) => allergies.filter((a) => place.accommodates.includes(a));
-export const isFullMatch = (place, allergies) =>
-  allergies.length > 0 && matchedAllergies(place, allergies).length === allergies.length;
-
 const relevance = (p) => (p.rating ?? 0) * Math.log10((p.reviewCount ?? 0) + 1);
 
-// selected → strongest allergy match → most relevant (rating weighted by review count) → nearest.
+// selected → most of the user's allergies verified safe → most relevant (rating weighted by review count) → nearest.
 function byPriority(selectedId, allergies) {
   return (a, b) =>
     (b.id === selectedId) - (a.id === selectedId) ||
-    matchedAllergies(b, allergies).length - matchedAllergies(a, allergies).length ||
+    safeAllergies(b, allergies).length - safeAllergies(a, allergies).length ||
     relevance(b) - relevance(a) ||
     (a.distanceMiles ?? 1e9) - (b.distanceMiles ?? 1e9);
 }
@@ -45,11 +42,11 @@ function pinBox({ x, y }, scale) {
   return { left: x - 12 * scale, right: x + 12 * scale, top: y - 36 * scale, bottom: y };
 }
 
-function labelBox(place, point, scale, withBadges) {
+function labelBox(place, point, scale, withBadges, allergies) {
   const nameWidth = Math.min(160, place.name.length * 6.4 + 4);
-  // Roughly 30px per short badge, or ~110px when a single allergy is spelled out ("✓ Nut-friendly").
-  const badgeWidth = withBadges && place.accommodates.length ? Math.max(110, place.accommodates.length * 30) : 0;
-  const height = LABEL_LINE_PX + (withBadges && place.accommodates.length ? BADGE_ROW_PX : 0);
+  const badgeCount = withBadges ? badgeAllergies(place, allergies).length : 0;
+  const badgeWidth = badgeCount * 36; // roughly 36px per "✓ GF" badge
+  const height = LABEL_LINE_PX + (badgeCount ? BADGE_ROW_PX : 0);
   const { x, y } = labelOffset(scale, height);
   const left = point.x + x;
   const top = point.y + y;
@@ -94,7 +91,7 @@ export function layoutMap(places, { zoom, selectedId, allergies }) {
   for (const p of pins) {
     const isSelected = p.id === selectedId;
     if (!isSelected && labeled.size >= limit) continue;
-    const box = labelBox(p, points.get(p.id), pinScale(isSelected, false), showBadges);
+    const box = labelBox(p, points.get(p.id), pinScale(isSelected, false), showBadges, allergies);
     const collides = taken.some((t) => overlaps(box, t)) || pinBoxes.some((b) => b.id !== p.id && overlaps(box, b));
     if (isSelected || !collides) {
       labeled.add(p.id);

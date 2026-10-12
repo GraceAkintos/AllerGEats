@@ -8,4 +8,4 @@ async function listAllergens(db) {
   return rows.map(row => ({ id: toId(row.name), allergenId: row.allergen_id, label: row.name }));
 }
 
-module.exports = { listAllergens };
+module.exports = { listAllergens, toId };

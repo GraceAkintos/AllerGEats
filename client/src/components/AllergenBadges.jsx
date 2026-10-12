@@ -1,28 +1,30 @@
 import { useAllergens } from './allergens-context.js';
-import { accommodationName, allergenCode } from '../constants/allergenDisplay.js';
+import { allergenCode } from '../constants/allergenDisplay.js';
+import { allergenStatus, badgeAllergies } from '../utils/verification.js';
 
-// What a restaurant accommodates, as small badges. The user's own allergies get a ✓ and are
-// highlighted; if the user has exactly one allergy and it's covered, it's spelled out instead.
-export default function AllergenBadges({ accommodates, allergies, className = '' }) {
+const MARK = { safe: '✓', unsafe: '✕' };
+const STATUS_TEXT = { safe: 'safe', unsafe: 'not safe' };
+
+// The restaurant's verified answers as small badges: green ✓ for safe, red ✕ for not safe. Shows
+// the user's own allergies (or every answered allergen if they haven't picked any); allergens
+// the restaurant hasn't answered get no badge.
+export default function AllergenBadges({ place, allergies, className = '' }) {
   const { allergens, labelFor } = useAllergens();
-  if (accommodates.length === 0) return null;
-  if (allergies.length === 1 && accommodates.includes(allergies[0])) {
-    const id = allergies[0];
-    return <span className={`badges ${className}`}><span className="badge is-match">✓ {accommodationName(id, labelFor(id))}</span></span>;
-  }
+  const ids = badgeAllergies(place, allergies);
+  if (ids.length === 0) return null;
   // Same order as the allergens list everywhere else; anything not in it goes last.
   const rank = (id) => {
     const i = allergens.findIndex((a) => a.id === id);
     return i === -1 ? allergens.length : i;
   };
-  const ids = [...accommodates].sort((a, b) => rank(a) - rank(b));
   return (
     <span className={`badges ${className}`}>
-      {ids.map((id) => {
-        const match = allergies.includes(id);
+      {[...ids].sort((a, b) => rank(a) - rank(b)).map((id) => {
+        const status = allergenStatus(place, id);
+        const text = `${labelFor(id)}: ${STATUS_TEXT[status]}, verified by restaurant`;
         return (
-          <span key={id} className={`badge${match ? ' is-match' : ''}`} title={accommodationName(id, labelFor(id))}>
-            {match && '✓ '}{allergenCode(id, labelFor(id))}
+          <span key={id} className={`badge is-${status}`} title={text} aria-label={text}>
+            {MARK[status]} {allergenCode(id, labelFor(id))}
           </span>
         );
       })}
