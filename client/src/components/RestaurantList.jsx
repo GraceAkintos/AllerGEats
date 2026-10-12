@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import AllergenBadges from './AllergenBadges.jsx';
+import VerifiedTag from './VerifiedTag.jsx';
 
 // The results list beside the map (replaced by the details panel while a restaurant is selected).
 // Hovering a card highlights its pin, and hovering a pin highlights its card.
@@ -44,7 +45,8 @@ export default function RestaurantList({ places, total, allergies, status, radiu
               <span className="results__meta">{place.rating != null ? `★ ${place.rating.toFixed(1)} (${place.reviewCount} reviews)` : 'No ratings yet'}</span>
               <span className="results__meta">{place.cuisine}{place.price ? ` · ${place.price}` : ''}</span>
               <span className="results__address">{place.address}</span>
-              <AllergenBadges accommodates={place.accommodates} allergies={allergies} />
+              {place.verification && <VerifiedTag />}
+              <AllergenBadges place={place} allergies={allergies} />
               <span className="results__link">View restaurant →</span>
             </button>
           </li>

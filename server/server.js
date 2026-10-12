@@ -4,6 +4,7 @@ const express = require("express");
 const cors = require("cors");
 const db = require("./db");
 const { listAllergens } = require("./allergens");
+const { approvedVerifications } = require("./verifications");
 
 const { createAuthRouter } = require("./auth");
 const app = express();
@@ -44,7 +45,8 @@ app.get("/api/allergens", async (req, res) => {
 
 // Saves the restaurants from a map search: body is { places: [{ id, name }] }, where id is the
 // Google place ID. New places get a row; ones already stored just get their name refreshed.
-// Returns each place's restaurant_id so allergen reports can point at it.
+// Returns each place's restaurant_id so allergen reports can point at it, plus the allergen safety
+// of any of them that restaurants have verified (approved verifications only).
 app.post("/api/restaurants/sync", async (req, res) => {
   const places = req.body?.places;
   const valid = Array.isArray(places) && places.length > 0 && places.length <= 20 && places.every((p) =>
@@ -62,7 +64,8 @@ app.post("/api/restaurants/sync", async (req, res) => {
       "SELECT restaurant_id, google_place_id FROM restaurants WHERE google_place_id IN (?)",
       [places.map((p) => p.id)],
     );
-    res.json({ restaurants: rows });
+    const verifications = await approvedVerifications(db, places.map((p) => p.id));
+    res.json({ restaurants: rows, verifications });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Database error" });
