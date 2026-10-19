@@ -15,6 +15,7 @@ export default function LandingPage() {
 
       <header className="landing__nav">
         <Logo />
+        <Link className="btn btn--secondary landing__verification" to="/restaurant-verification">Restaurant verification form</Link>
       </header>
 
       <main>
