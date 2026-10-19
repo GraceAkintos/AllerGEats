@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAllergens } from './allergens-context.js';
 import VerifiedTag from './VerifiedTag.jsx';
+import { isMenuFresh } from '../utils/menus.js';
+import { useMenu } from '../utils/useMenu.js';
 import { allergenNote, allergenStatus } from '../utils/verification.js';
+import MenuButton from './MenuButton.jsx';
+import MenuPanel from './MenuPanel.jsx';
 import UserReviews from './UserReviews.jsx';
 
 const ICONS = {
@@ -45,19 +49,25 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
   const dragRef = useRef(null); // { startY } while the sheet's handle is being dragged
   const [expanded, setExpanded] = useState(false);
   const [dragY, setDragY] = useState(0);
+  const menu = useMenu(place.id);
+  // The menu panel is open for this restaurant only; picking another one closes it.
+  const [menuOpenFor, setMenuOpenFor] = useState(null);
+  const menuOpen = menuOpenFor === place.id && Boolean(menu) && isMenuFresh(menu);
 
-  // Move focus into the panel when a place is picked, and let Escape close it.
+  // Move focus into the panel when a place is picked. Escape closes the menu panel first, then this one.
   useEffect(() => {
     panelRef.current?.focus();
   }, [place.id]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      if (menuOpen) setMenuOpenFor(null);
+      else onClose();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, menuOpen]);
 
   const onHandleDown = (e) => {
     dragRef.current = { startY: e.clientY };
@@ -97,102 +107,107 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
     : null;
 
   return (
-    <aside
-      className={`place${expanded ? ' is-expanded' : ''}`}
-      ref={panelRef}
-      tabIndex={-1}
-      aria-label={`${place.name} details`}
-      // While dragging down, the sheet follows the finger; dragging up just expands it on release.
-      style={dragY > 0 ? { transform: `translateY(${dragY}px)`, transition: 'none' } : undefined}
-    >
-      <div
-        className="place__handle"
-        role="button"
-        tabIndex={0}
-        aria-label={expanded ? 'Shrink details' : 'Expand details'}
-        onPointerDown={onHandleDown}
-        onPointerMove={onHandleMove}
-        onPointerUp={onHandleUp}
-        onPointerCancel={onHandleUp}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded((x) => !x); } }}
-      />
+    <>
+      <aside
+        className={`place${expanded ? ' is-expanded' : ''}`}
+        ref={panelRef}
+        tabIndex={-1}
+        aria-label={`${place.name} details`}
+        // While dragging down, the sheet follows the finger; dragging up just expands it on release.
+        style={dragY > 0 ? { transform: `translateY(${dragY}px)`, transition: 'none' } : undefined}
+      >
+        <div
+          className="place__handle"
+          role="button"
+          tabIndex={0}
+          aria-label={expanded ? 'Shrink details' : 'Expand details'}
+          onPointerDown={onHandleDown}
+          onPointerMove={onHandleMove}
+          onPointerUp={onHandleUp}
+          onPointerCancel={onHandleUp}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded((x) => !x); } }}
+        />
 
-      <div className="place__head">
-        <div>
-          <h2>{place.name}</h2>
-          {place.verification && <VerifiedTag />}
-          <div className="place__meta">
-            {place.rating != null ? (
-              <>
-                <strong>{place.rating.toFixed(1)}</strong>
-                <Stars value={place.rating} />
-                <span>({place.reviewCount})</span>
-              </>
-            ) : (
-              <span>No ratings yet</span>
-            )}
-            {place.price && <span>· {place.price}</span>}
-            {place.distanceMiles != null && <span>· {place.distanceMiles.toFixed(1)} mi</span>}
+        <div className="place__head">
+          <div>
+            <h2>{place.name}</h2>
+            {place.verification && <VerifiedTag />}
+            <div className="place__meta">
+              {place.rating != null ? (
+                <>
+                  <strong>{place.rating.toFixed(1)}</strong>
+                  <Stars value={place.rating} />
+                  <span>({place.reviewCount})</span>
+                </>
+              ) : (
+                <span>No ratings yet</span>
+              )}
+              {place.price && <span>· {place.price}</span>}
+              {place.distanceMiles != null && <span>· {place.distanceMiles.toFixed(1)} mi</span>}
+            </div>
+            <p className="place__sub">
+              {place.cuisine}
+              {place.hours && <> · <span className={place.hours === 'Open now' ? 'place__open' : 'place__closed'}>{place.hours}</span></>}
+            </p>
           </div>
-          <p className="place__sub">
-            {place.cuisine}
-            {place.hours && <> · <span className={place.hours === 'Open now' ? 'place__open' : 'place__closed'}>{place.hours}</span></>}
-          </p>
+          <button className="place__close" type="button" aria-label="Back to restaurant results" onClick={onClose}>←</button>
         </div>
-        <button className="place__close" type="button" aria-label="Back to restaurant results" onClick={onClose}>←</button>
-      </div>
 
-      <div className="place__actions">
-        <a className="btn btn--primary" href={directionsHref} target="_blank" rel="noopener noreferrer">
-          <Icon name="directions" /> Directions
-        </a>
-        <button className="btn btn--secondary" type="button" aria-pressed={isFavorite} onClick={onToggleFavorite}>
-          <Icon name="heart" filled={isFavorite} /> {isFavorite ? 'Saved' : 'Favorite'}
-        </button>
-      </div>
+        <div className="place__actions">
+          <a className="btn btn--primary" href={directionsHref} target="_blank" rel="noopener noreferrer">
+            <Icon name="directions" /> Directions
+          </a>
+          <button className="btn btn--secondary" type="button" aria-pressed={isFavorite} onClick={onToggleFavorite}>
+            <Icon name="heart" filled={isFavorite} /> {isFavorite ? 'Saved' : 'Favorite'}
+          </button>
+        </div>
+        <MenuButton menu={menu} website={place.website} isOpen={menuOpen} onOpen={() => setMenuOpenFor(place.id)} />
 
-      <section className="place__section" aria-labelledby="place-allergens">
-        <h3 id="place-allergens">Allergen safety</h3>
-        {allergenRows.length === 0 ? (
-          <p className="place__note">This restaurant hasn’t verified its allergen safety yet.</p>
-        ) : (
-          <ul className="place__allergies">
-            {allergenRows.map((id) => {
-              const status = allergenStatus(place, id);
-              const note = allergenNote(place, id);
-              return (
-                <li key={id} className={`is-${status}`}>
-                  <Icon name={STATUS_ICON[status]} />
-                  <span>
-                    <strong>{labelFor(id)}</strong> <span className="place__allergy-status">{STATUS_TEXT[status]}</span>
-                    {note && <span className="place__allergy-note">{note}</span>}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <p className="place__note">
-          {place.verification
-            ? `Reported by the restaurant${verifiedOn ? ` · ${verifiedOn}` : ''}. Always confirm with staff before ordering.`
-            : 'Not verified means the restaurant hasn’t told us yet. Always confirm with staff before ordering.'}
-        </p>
-      </section>
+        <section className="place__section" aria-labelledby="place-allergens">
+          <h3 id="place-allergens">Allergen safety</h3>
+          {allergenRows.length === 0 ? (
+            <p className="place__note">This restaurant hasn’t verified its allergen safety yet.</p>
+          ) : (
+            <ul className="place__allergies">
+              {allergenRows.map((id) => {
+                const status = allergenStatus(place, id);
+                const note = allergenNote(place, id);
+                return (
+                  <li key={id} className={`is-${status}`}>
+                    <Icon name={STATUS_ICON[status]} />
+                    <span>
+                      <strong>{labelFor(id)}</strong> <span className="place__allergy-status">{STATUS_TEXT[status]}</span>
+                      {note && <span className="place__allergy-note">{note}</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="place__note">
+            {place.verification
+              ? `Reported by the restaurant${verifiedOn ? ` · ${verifiedOn}` : ''}. Always confirm with staff before ordering.`
+              : 'Not verified means the restaurant hasn’t told us yet. Always confirm with staff before ordering.'}
+          </p>
+        </section>
 
-      <ul className="place__info">
-        {place.address && <li><Icon name="pin" /> {place.address}</li>}
-        {place.phone && <li><Icon name="phone" /> {place.phone}</li>}
-      </ul>
 
-      <section className="place__section" aria-labelledby="place-reviews">
-        <h3 id="place-reviews">Google Reviews</h3>
-        <p className="place__note">Read this restaurant’s reviews on Google Maps.</p>
-        <a className="btn btn--secondary" href={reviewsHref} target="_blank" rel="noopener noreferrer">
-          View reviews on Google Maps ↗
-        </a>
-      </section>
+        <ul className="place__info">
+          {place.address && <li><Icon name="pin" /> {place.address}</li>}
+          {place.phone && <li><Icon name="phone" /> {place.phone}</li>}
+        </ul>
 
-      <UserReviews key={place.id} placeId={place.id} />
-    </aside>
+        <section className="place__section" aria-labelledby="place-reviews">
+          <h3 id="place-reviews">Google Reviews</h3>
+          <p className="place__note">Read this restaurant’s reviews on Google Maps.</p>
+          <a className="btn btn--secondary" href={reviewsHref} target="_blank" rel="noopener noreferrer">
+            View reviews on Google Maps ↗
+          </a>
+        </section>
+
+        <UserReviews key={place.id} placeId={place.id} />
+      </aside>
+      {menuOpen && <MenuPanel place={place} menu={menu} allergies={allergies} onClose={() => setMenuOpenFor(null)} />}
+    </>
   );
 }
