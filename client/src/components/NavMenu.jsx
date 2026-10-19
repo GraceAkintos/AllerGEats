@@ -60,6 +60,12 @@ export default function NavMenu({ onSignOut }) {
             </svg>
             Favorites
           </Link>
+          <Link className="menu__item" to="/restaurant-verification" onClick={() => setOpen(false)}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3l8 4v5c0 5-8 9-8 9s-8-4-8-9V7l8-4zM8 12l3 3 5-6" />
+            </svg>
+            Restaurant verification form
+          </Link>
           <button
             className="menu__item menu__item--danger"
             type="button"
