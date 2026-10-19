@@ -11,8 +11,8 @@ const GENERIC_TYPES = new Set(['restaurant', 'food', 'point_of_interest', 'estab
 
 // Fields for the nearby search — enough for a pin and the panel's first paint.
 export const SEARCH_FIELDS = ['id', 'displayName', 'location', 'formattedAddress', 'rating', 'userRatingCount', 'priceLevel', 'types'];
-// Fetched once per place, the first time it's clicked (phone + Google Maps review link; open/closed comes from place.isOpen()).
-export const DETAIL_FIELDS = ['nationalPhoneNumber', 'googleMapsLinks', 'regularOpeningHours'];
+// Fetched once per place, the first time it's clicked (phone, website, Google Maps review link; open/closed comes from place.isOpen()).
+export const DETAIL_FIELDS = ['nationalPhoneNumber', 'websiteURI', 'googleMapsLinks', 'regularOpeningHours'];
 
 function toLatLng(location) {
   if (!location) return { lat: null, lng: null };
@@ -64,6 +64,7 @@ export function mergePlaceDetails(appPlace, place) {
   return {
     ...appPlace,
     phone: place.nationalPhoneNumber ?? appPlace.phone,
+    website: place.websiteURI ?? appPlace.website ?? null,
     googleReviewsUrl: place.googleMapsLinks?.reviewsURI ?? appPlace.googleReviewsUrl,
   };
 }

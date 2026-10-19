@@ -5,6 +5,7 @@ const cors = require("cors");
 const db = require("./db");
 const { listAllergens } = require("./allergens");
 const { approvedVerifications } = require("./verifications");
+const { menuForPlace } = require("./menus");
 
 const { createAuthRouter } = require("./auth");
 const app = express();
@@ -67,6 +68,18 @@ app.post("/api/restaurants/sync", async (req, res) => {
     );
     const verifications = await approvedVerifications(db, places.map((p) => p.id));
     res.json({ restaurants: rows, verifications });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Database error" });
+  }
+});
+
+// A restaurant's scraped menu (or where to find it), for the "View menu" button: { menu } where
+// menu is null when the menu scraper hasn't looked at this restaurant.
+app.get("/api/restaurants/:placeId/menu", async (req, res) => {
+  if (req.params.placeId.length > 255) return res.status(400).json({ message: "Invalid restaurant." });
+  try {
+    res.json({ menu: await menuForPlace(db, req.params.placeId) });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Database error" });
