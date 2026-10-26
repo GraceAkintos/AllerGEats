@@ -1,6 +1,7 @@
 import Profile from './pages/account/Profile.jsx';
 import AllergensProvider from './components/AllergensProvider.jsx';
 import AuthProvider from './components/AuthProvider.jsx';
+import RedirectIfSignedIn from './components/RedirectIfSignedIn.jsx';
 import RequireAuth from './components/RequireAuth.jsx';
 import { useAuth } from './components/auth-context.js';
 import './styles/pages.css';
@@ -21,11 +22,16 @@ import RestaurantVerification from './pages/RestaurantVerification.jsx';
 const protectedPage = (Page) => function ProtectedPage() {
   return <RequireAuth><Page /></RequireAuth>;
 };
+//pages for logged out users, if already logged in it skips to the app
+const guestPage = (Page) => function GuestPage() {
+  return <RedirectIfSignedIn><Page /></RedirectIfSignedIn>;
+};
+const GuestLandingPage = guestPage(LandingPage);
 
 const ROUTES = {
-  '/': LandingPage,
-  '/login': Login,
-  '/register': Register,
+  '/': GuestLandingPage,
+  '/login': guestPage(Login),
+  '/register': guestPage(Register),
   '/forgot-password': ForgotPassword,
   '/preferences': protectedPage(Preferences),
   '/account/preferences': protectedPage(AccountPreferences),
@@ -40,7 +46,7 @@ function AccountPages() {
   const { user, savePreferences } = useAuth();
   return (
     <PreferencesContext.Provider value={{ preferences: user?.preferences ?? EMPTY_PREFERENCES, savePreferences }}>
-      <Router key={user?.id ?? 'guest'} routes={ROUTES} fallback={LandingPage} />
+      <Router key={user?.id ?? 'guest'} routes={ROUTES} fallback={GuestLandingPage} />
     </PreferencesContext.Provider>
   );
 }

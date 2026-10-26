@@ -7,7 +7,7 @@ export default function RequireAuth({ children }) {
   useEffect(() => {
     if (!loading && !error && !user) navigate('/login');
   }, [loading, error, user]);
-  if (loading) return <p role="status">Checking your session…</p>;
+  if (loading) return <p role="status">Loading...</p>;
   if (error) return <div role="alert"><p>{error}</p><button type="button" onClick={refresh}>Try again</button></div>;
   return user ? children : null;
 }
