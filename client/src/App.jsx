@@ -18,6 +18,7 @@ import RestaurantsPage from './pages/RestaurantsPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import FavoritesPage from './pages/FavoritesPage.jsx';
 import RestaurantVerification from './pages/RestaurantVerification.jsx';
+import AdminPage from './pages/AdminPage.jsx';
 
 const protectedPage = (Page) => function ProtectedPage() {
   return <RequireAuth><Page /></RequireAuth>;
@@ -38,6 +39,7 @@ const ROUTES = {
   '/profile': protectedPage(Profile),
   '/restaurants': RestaurantsPage,
   '/restaurant-verification': RestaurantVerification,
+  '/admin': protectedPage(AdminPage),
   '/home': protectedPage(HomePage),
   '/favorites': protectedPage(FavoritesPage),
 };
