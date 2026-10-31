@@ -18,7 +18,7 @@ app.use("/api/auth", createAuthRouter(db, { origin, production: process.env.NODE
 
 app.use("/api/restaurants", require("./reviews").createReviewsRouter(db, { origin }));
 app.use("/api/restaurant-verifications", require("./verification-submissions").createVerificationRouter(db, { origin }));
-app.use("/api/admin/restaurant-verifications", require("./admin-verifications").createAdminVerificationsRouter(db));
+app.use("/api/admin/restaurant-verifications", require("./admin-verifications").createAdminVerificationsRouter(db, { origin }));
 
 app.get("/api/test", (req, res) => {
   res.json({ message: "AllerG Eats backend is working!" });
