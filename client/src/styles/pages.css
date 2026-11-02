@@ -604,3 +604,9 @@
   .favs__main { padding: 8px 16px 40px; }
   .favs__actions .btn { flex: 1; }
 }
+
+/* "Possible match from menu": no restaurant verification, but the menu has dishes that don't mention the selected allergies */
+.possible-tag {
+  display: inline-flex; align-items: center; justify-self: start; width: fit-content; margin-top: 4px; padding: 2px 8px;
+  border: 1px solid #ecd38a; border-radius: 999px; background: #fff7dc; color: #7a5a00; font: 700 11px/1.4 var(--font-body);
+}

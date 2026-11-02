@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
 import AllergenBadges from './AllergenBadges.jsx';
+import PossibleMatchTag from './PossibleMatchTag.jsx';
 import VerifiedTag from './VerifiedTag.jsx';
 
 // The results list beside the map (replaced by the details panel while a restaurant is selected).
 // Hovering a card highlights its pin, and hovering a pin highlights its card.
-export default function RestaurantList({ places, total, allergies, status, radiusMiles, hoveredId, onSelect, onHover }) {
+const NO_POSSIBLE_MATCHES = new Map();
+
+export default function RestaurantList({ places, total, allergies, status, radiusMiles, hoveredId, onSelect, onHover, possibleMatches = NO_POSSIBLE_MATCHES }) {
   const listRef = useRef(null);
 
   // Bring the card for a hovered pin into view.
@@ -46,6 +49,7 @@ export default function RestaurantList({ places, total, allergies, status, radiu
               <span className="results__meta">{place.cuisine}{place.price ? ` · ${place.price}` : ''}</span>
               <span className="results__address">{place.address}</span>
               {place.verification && <VerifiedTag />}
+              {possibleMatches.has(place.id) && <PossibleMatchTag dishes={possibleMatches.get(place.id)} />}
               <AllergenBadges place={place} allergies={allergies} />
               <span className="results__link">View restaurant →</span>
             </button>
