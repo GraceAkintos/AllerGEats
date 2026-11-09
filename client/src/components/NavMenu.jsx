@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from '../router/Link.jsx';
 import { useAuth } from './auth-context.js';
-import { showAdminLink } from '../utils/adminTestSwitch.js';
 
 // Hamburger button with a dropdown for account links. Closes on outside click, Escape, or choosing an item.
 export default function NavMenu({ onSignOut }) {
@@ -69,7 +68,7 @@ export default function NavMenu({ onSignOut }) {
             </svg>
             Restaurant verification form
           </Link>
-          {showAdminLink(user) && (
+          {user?.role === 'admin' && (
             <Link className="menu__item" to="/admin" onClick={() => setOpen(false)}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="5" y="10" width="14" height="11" rx="2" />
