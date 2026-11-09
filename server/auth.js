@@ -9,7 +9,7 @@ const options = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const digest = token => createHash('sha256').update(token).digest('hex');
 async function publicUser(row) {
   const { readPreferences } = await import('../shared/preferences.mjs');
-  return { id: row.user_id, name: row.name, email: row.email, preferences: readPreferences(row.preferences) };
+  return { id: row.user_id, name: row.name, email: row.email, role: row.user_role === 1 ? 'admin' : 'user', preferences: readPreferences(row.preferences) };
 }
 async function hashPassword(password) {
   const salt = randomBytes(16).toString('hex');
