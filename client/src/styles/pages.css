@@ -610,3 +610,13 @@
   display: inline-flex; align-items: center; justify-self: start; width: fit-content; margin-top: 4px; padding: 2px 8px;
   border: 1px solid #ecd38a; border-radius: 999px; background: #fff7dc; color: #7a5a00; font: 700 11px/1.4 var(--font-body);
 }
+
+/* TEMPORARY: Admin test switch on the login page (dev only) */
+.admin-switch { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; cursor: pointer; font-weight: 600; }
+.admin-switch small { font-weight: 400; color: var(--ink-soft); }
+.admin-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.admin-switch__track { position: relative; flex: none; width: 42px; height: 24px; border-radius: 999px; background: var(--lav-300); transition: background-color 0.15s; }
+.admin-switch__track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.admin-switch input:checked + .admin-switch__track { background: var(--primary); }
+.admin-switch input:checked + .admin-switch__track::after { transform: translateX(18px); }
+.admin-switch input:focus-visible + .admin-switch__track { outline: 3px solid var(--primary); outline-offset: 2px; }
