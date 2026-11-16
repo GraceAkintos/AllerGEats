@@ -7,7 +7,7 @@ import { allergenNote, allergenStatus } from '../utils/verification.js';
 import MenuButton from './MenuButton.jsx';
 import MenuPanel from './MenuPanel.jsx';
 import UserReviews from './UserReviews.jsx';
-import AllergyScoreCard from './AllergyScoreCard.jsx';
+import AllergyInformation from './AllergyInformation.jsx';
 
 const ICONS = {
   pin: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
@@ -164,7 +164,7 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
         </div>
         <MenuButton menu={menu} website={place.website} isOpen={menuOpen} onOpen={() => setMenuOpenFor(place.id)} />
 
-        <AllergyScoreCard allergies={allergies} />
+        <AllergyInformation menu={menu} />
 
         <section className="place__section" aria-labelledby="place-allergens">
           <h3 id="place-allergens">Allergen safety</h3>
