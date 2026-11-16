@@ -563,29 +563,15 @@
   .admin__actions .btn { flex: 1; }
 }
 
-/* ---------- Allergy Preparedness Score ---------- */
-.allergy-score__heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 10px; }
-.allergy-score .allergy-score__heading h3 { margin: 0; }
-.allergy-score__badge { padding: 4px 9px; border-radius: 99px; background: var(--lav-100); color: var(--primary-dark); font-size: 11px; font-weight: 700; white-space: nowrap; }
-.allergy-score__intro, .allergy-score__empty p { color: var(--ink-soft); font-size: 14px; line-height: 1.55; }
-.allergy-score__results { display: grid; gap: 10px; list-style: none; margin: 16px 0; padding: 0; }
-.allergy-score__result, .allergy-score__empty { min-width: 0; padding: 14px 16px; background: var(--lav-100); border: 1px solid var(--lav-200); border-radius: 14px; overflow-wrap: anywhere; }
-.allergy-score__empty { margin: 16px 0; }
-.allergy-score__empty strong { display: block; margin-bottom: 6px; font-size: 14px; }
-.allergy-score__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.allergy-score__row > strong { font-size: 15px; }
-.allergy-score__value { flex-shrink: 0; color: var(--ink-soft); font-size: 14px; font-variant-numeric: tabular-nums; }
-.allergy-score__value > strong { color: var(--primary-dark); font-size: 24px; }
-.allergy-score__status { margin-top: 4px; color: var(--ink-soft); font-size: 13px; }
-.allergy-score__status.has-warning { color: var(--danger); font-weight: 600; }
-.allergy-score__notes { margin-top: 12px; font-size: 13px; }
-.allergy-score__notes ul { margin: 4px 0 0; padding-left: 18px; color: var(--ink-soft); }
-.allergy-score__date { margin-top: 12px; color: var(--ink-soft); font-size: 12px; }
-.allergy-score__explanation { border-top: 1px solid var(--lav-200); padding-top: 12px; font-size: 13px; }
-.allergy-score__explanation summary { width: fit-content; max-width: 100%; cursor: pointer; color: var(--primary-dark); font-weight: 600; }
-.allergy-score__explanation summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 2px; }
-.allergy-score__explanation p { margin-top: 10px; color: var(--ink-soft); line-height: 1.55; }
-.allergy-score__footnote { margin-top: 12px; color: var(--ink-soft); font-size: 12px; line-height: 1.55; }
+/* ---------- Collected allergy information ---------- */
+.allergy-information__statement, .allergy-information__empty { margin: 0 0 12px; padding: 14px 16px; background: var(--lav-100); border: 1px solid var(--lav-200); border-radius: 14px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.allergy-information__statement > strong { display: block; margin-bottom: 6px; }
+.allergy-information__statement blockquote { margin: 0; white-space: pre-wrap; }
+.allergy-information__empty { color: var(--ink-soft); }
+.allergy-information__source { display: inline-block; max-width: 100%; color: var(--primary-dark); font-size: 14px; font-weight: 600; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.allergy-information__source:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 2px; }
+.allergy-information__date, .allergy-information__footnote { margin-top: 12px; color: var(--ink-soft); font-size: 12px; line-height: 1.55; }
+.allergy-information__warning { margin-top: 12px; color: var(--danger); font-size: 13px; line-height: 1.55; }
 
 /* ---------- Favorites page ---------- */
 .favs { min-height: 100svh; background: var(--lav-100); font-family: var(--font-body); color: var(--ink); line-height: 1.5; }
