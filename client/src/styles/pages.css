@@ -353,7 +353,6 @@
 .review { display: grid; gap: 4px; font-size: 14px; }
 .review__top { display: flex; justify-content: space-between; gap: 8px; }
 .review__top span { color: var(--ink-soft); font-size: 13px; }
-.review__avoids { font-size: 13px; font-weight: 600; color: var(--primary-dark); }
 
 @media (prefers-reduced-motion: no-preference) {
   .place { animation: place-in 0.22s ease-out; }
@@ -395,7 +394,6 @@
 .filter__radios { display: grid; gap: 8px; }
 .filter__radio { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .filter__actions { display: flex; justify-content: space-between; gap: 8px; }
-.home__empty { position: absolute; z-index: 2; top: 88px; left: 50%; transform: translateX(-50%); padding: 10px 18px; background: #fff; border: 1.5px solid var(--lav-200); border-radius: 999px; box-shadow: var(--lift); font-size: 14px; font-weight: 600; color: var(--ink-soft); }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
@@ -433,8 +431,7 @@
   .auth--full .auth__card { padding: 28px 20px; }
 }
 
-/* ---------- Place panel: review filter note & User Reviews ---------- */
-.place__filter-note { margin: -4px 0 12px; font-size: 13px; color: var(--ink-soft); }
+/* ---------- User Reviews ---------- */
 .user-review-form { display: grid; gap: 14px; margin-bottom: 20px; }
 .user-review-form__label { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 600; }
 .star-picker { display: inline-flex; gap: 2px; }
@@ -453,6 +450,11 @@
 .home > .map { left: 432px; }
 .results__summary { margin: 10px 0 20px; color: var(--ink-soft); font-size: 14px; }
 .results__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.results__group { margin: 16px 0 12px; }
+.results__list > li:first-child .results__group { margin-top: 0; }
+.results__group h3 { margin: 0 0 6px; font-size: 16px; }
+.results__group p { margin: 0; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+.confirmation-tag { display: inline-flex; justify-self: start; width: fit-content; padding: 4px 8px; border: 1px solid #c8b58d; border-radius: 8px; background: #fff8e8; color: #71531c; font-size: 12px; font-weight: 600; }
 .results__card { width: 100%; display: grid; gap: 6px; text-align: left; padding: 16px; background: #fff; border: 1px solid var(--lav-200); border-radius: 14px; color: var(--ink); font: inherit; cursor: pointer; }
 .results__card:hover { background: var(--lav-100); border-color: var(--primary); }
 .results__card:focus-visible, .map__pin-label:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
@@ -564,14 +566,21 @@
 }
 
 /* ---------- Collected allergy information ---------- */
-.allergy-information__statement, .allergy-information__empty { margin: 0 0 12px; padding: 14px 16px; background: var(--lav-100); border: 1px solid var(--lav-200); border-radius: 14px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.allergy-information__statement { margin: 0 0 12px; padding: 14px 16px; background: var(--lav-100); border: 1px solid var(--lav-200); border-radius: 14px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .allergy-information__statement > strong { display: block; margin-bottom: 6px; }
 .allergy-information__statement blockquote { margin: 0; white-space: pre-wrap; }
-.allergy-information__empty { color: var(--ink-soft); }
 .allergy-information__source { display: inline-block; max-width: 100%; color: var(--primary-dark); font-size: 14px; font-weight: 600; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .allergy-information__source:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 2px; }
 .allergy-information__date, .allergy-information__footnote { margin-top: 12px; color: var(--ink-soft); font-size: 12px; line-height: 1.55; }
 .allergy-information__warning { margin-top: 12px; color: var(--danger); font-size: 13px; line-height: 1.55; }
+.allergy-information__analysis { margin-bottom: 18px; }
+.allergy-information__findings { list-style: none; padding: 0; display: grid; gap: 10px; }
+.analysis-finding { padding: 12px 14px; border: 1px solid var(--lav-200); border-left: 4px solid #b18a26; border-radius: 10px; background: var(--lav-100); font-size: 13px; overflow-wrap: anywhere; }
+.analysis-finding.is-contains { border-left-color: var(--danger); }
+.analysis-finding.is-explicit_free_claim { border-left-color: var(--primary); }
+.analysis-finding > strong, .analysis-finding > span { display: block; margin-bottom: 5px; }
+.analysis-finding blockquote { margin: 8px 0; white-space: pre-wrap; }
+.analysis-finding p { margin: 6px 0 0; }
 
 /* ---------- Favorites page ---------- */
 .favs { min-height: 100svh; background: var(--lav-100); font-family: var(--font-body); color: var(--ink); line-height: 1.5; }
@@ -591,7 +600,7 @@
   .favs__actions .btn { flex: 1; }
 }
 
-/* "Possible match from menu": no restaurant verification, but the menu has dishes that don't mention the selected allergies */
+/* Explicit menu options are distinct from restaurant verification. */
 .possible-tag {
   display: inline-flex; align-items: center; justify-self: start; width: fit-content; margin-top: 4px; padding: 2px 8px;
   border: 1px solid #ecd38a; border-radius: 999px; background: #fff7dc; color: #7a5a00; font: 700 11px/1.4 var(--font-body);

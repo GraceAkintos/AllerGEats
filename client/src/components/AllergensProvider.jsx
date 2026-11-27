@@ -7,14 +7,16 @@ export default function AllergensProvider({ children }) {
   const [state, setState] = useState({ allergens: [], status: 'loading' });
 
   useEffect(() => {
-    let cancelled = false;
-    fetchAllergens()
-      .then((allergens) => { if (!cancelled) setState({ allergens, status: 'ready' }); })
+    const controller = new AbortController();
+    fetchAllergens({ signal: controller.signal })
+      .then((allergens) => { if (!controller.signal.aborted) setState({ allergens, status: 'ready' }); })
       .catch((error) => {
-        console.error(error);
-        if (!cancelled) setState({ allergens: [], status: 'error' });
+        if (!controller.signal.aborted) {
+          console.error(error);
+          setState({ allergens: [], status: 'error' });
+        }
       });
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, []);
 
   // A saved allergy that's since been removed from the table still shows by its id.

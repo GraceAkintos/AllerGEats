@@ -4,11 +4,19 @@ const express = require("express");
 const cors = require("cors");
 const db = require("./db");
 const { listAllergens } = require("./allergens");
-const { approvedVerifications } = require("./verifications");
+const { createSearchSyncHandler } = require('./restaurant-search');
 const { menuForPlace } = require("./menus");
 const { createAdminCrawlRouter, publicAllergyInfo, startCrawlSchedule } = require("./crawl-routes");
 
-const { createAuthRouter } = require("./auth");
+const { createAuthRouter, createRequireSession } = require("./auth");
+const { createMenuQueue } = require('./menu-queue');
+const { ensureMenuAnalysisTable } = require('./menu-preparation');
+const { createMenuSourceCache } = require('./menu-source-cache');
+const menuQueue = createMenuQueue(db);
+const menuSetup = Promise.all([ensureMenuAnalysisTable(db), createMenuSourceCache(db).ensure()]).then(() => true).catch((error) => {
+  console.error('Menu analysis storage setup failed:', error.code || 'database error');
+  return false;
+});
 const app = express();
 const origin = process.env.APP_ORIGIN || "http://localhost:3000";
 app.disable("x-powered-by");
@@ -51,39 +59,19 @@ app.get("/api/allergens", async (req, res) => {
 
 // Saves the restaurants from a map search: body is { places: [{ id, name }] }, where id is the
 // Google place ID. New places get a row; ones already stored just get their name refreshed.
+// Queues background Firecrawl/Gemini preparation for all results and returns its status.
 // Returns each place's restaurant_id so allergen reports can point at it, plus the allergen safety
 // of any of them that restaurants have verified (approved verifications only).
-app.post("/api/restaurants/sync", async (req, res) => {
-  const places = req.body?.places;
-  const valid = Array.isArray(places) && places.length > 0 && places.length <= 20 && places.every((p) =>
-    typeof p?.id === "string" && p.id.length > 0 && p.id.length <= 255 &&
-    typeof p.name === "string" && p.name.trim().length > 0);
-  if (!valid) return res.status(400).json({ message: "Invalid restaurant list." });
-
-  try {
-    const values = places.map((p) => [p.id, p.name.trim().slice(0, 100)]); // name column is VARCHAR(100)
-    await db.query(
-      "INSERT INTO restaurants (google_place_id, name) VALUES ? ON DUPLICATE KEY UPDATE name = VALUES(name)",
-      [values],
-    );
-    const [rows] = await db.query(
-      "SELECT restaurant_id, google_place_id FROM restaurants WHERE google_place_id IN (?)",
-      [places.map((p) => p.id)],
-    );
-    const verifications = await approvedVerifications(db, places.map((p) => p.id));
-    res.json({ restaurants: rows, verifications });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Database error" });
-  }
-});
+app.post("/api/restaurants/sync", createRequireSession(db),
+  createSearchSyncHandler(db, { origin, menuQueue, menuSetup }));
 
 // A restaurant's scraped menu (or where to find it), for the "View menu" button: { menu } where
 // menu is null when the menu scraper hasn't looked at this restaurant.
 app.get("/api/restaurants/:placeId/menu", async (req, res) => {
   if (req.params.placeId.length > 255) return res.status(400).json({ message: "Invalid restaurant." });
   try {
-    res.json({ menu: await menuForPlace(db, req.params.placeId) });
+    res.set('Cache-Control', 'no-store');
+    res.json({ menu: await menuForPlace(db, req.params.placeId), preparation: (await menuSetup) ? menuQueue.status(req.params.placeId) : { status: 'setup_required' } });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Database error" });

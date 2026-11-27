@@ -1,6 +1,5 @@
 import { useContext, useMemo, useState } from 'react';
 import FilterPanel from '../components/FilterPanel.jsx';
-import { useAllergens } from '../components/allergens-context.js';
 import { useAuth } from '../components/auth-context.js';
 import Logo from '../components/Logo.jsx';
 import MapView from '../components/MapView.jsx';
@@ -12,9 +11,8 @@ import { useToast } from '../components/toast-context.js';
 import { navigate } from '../router/navigation.js';
 import { useFavorites } from '../utils/useFavorites.js';
 import { DEFAULT_DISTANCE_ID, DISTANCE_OPTIONS } from '../constants/distances.js';
-import { allergyMatch, needsMenu } from '../utils/allergyMatch.js';
+import { allergyMatch, compareAllergyMatches } from '../utils/allergyMatch.js';
 import { useMenus } from '../utils/useMenus.js';
-import { safeAllergies } from '../utils/verification.js';
 
 const EMPTY_FILTERS = { allergies: [], maxDistanceId: DEFAULT_DISTANCE_ID };
 
@@ -22,7 +20,6 @@ export default function HomePage() {
   const toast = useToast();
   const { user, logout } = useAuth();
   const { preferences } = useContext(PreferencesContext);
-  const { labelFor } = useAllergens();
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [hoveredId, setHoveredId] = useState(null);
@@ -43,31 +40,19 @@ export default function HomePage() {
 
   const maxDistance = DISTANCE_OPTIONS.find((d) => d.id === filters.maxDistanceId)?.maxMiles ?? 10;
 
-  // Allergen data comes from restaurant verifications in our database; radius is enforced by MapView.
-  // With allergies picked, a restaurant shows when it is verified safe for all of them, or has no
-  // verification but a menu with dishes that don't mention them (a "possible match", see
-  // utils/allergyMatch.js). Verified first, then best allergy matches, then nearest.
-  const menuIds = useMemo(
-    () => (filters.allergies.length ? restaurants.filter((p) => needsMenu(p, filters.allergies)).map((p) => p.id) : []),
-    [restaurants, filters.allergies],
-  );
-  const { menus, loading: menusLoading } = useMenus(menuIds);
+  // MapView enforces radius. Within it, prioritize verified answers and supported menu
+  // options, then retain restaurants needing confirmation.
+  const menuIds = useMemo(() => restaurants.map((p) => p.id), [restaurants]);
+  const { menus, loading: menusLoading, preparing, waitingForBudget } = useMenus(menuIds);
   const matches = useMemo(
-    () => new Map(restaurants.map((p) => [p.id, allergyMatch(p, filters.allergies, menus.get(p.id), labelFor)])),
-    [restaurants, filters.allergies, menus, labelFor],
+    () => new Map(restaurants.map((p) => [p.id, allergyMatch(p, filters.allergies, menus.get(p.id))])),
+    [restaurants, filters.allergies, menus],
   );
   const places = useMemo(
     () => restaurants
       .filter((p) => matches.get(p.id)?.show)
-      .sort((a, b) =>
-        (matches.get(a.id).tier === 'menu') - (matches.get(b.id).tier === 'menu') ||
-        safeAllergies(b, filters.allergies).length - safeAllergies(a, filters.allergies).length ||
-        (a.distanceMiles ?? 1e9) - (b.distanceMiles ?? 1e9)),
+      .sort((a, b) => compareAllergyMatches(a, b, matches, filters.allergies)),
     [restaurants, matches, filters.allergies],
-  );
-  const possibleMatches = useMemo(
-    () => new Map([...matches].filter(([, m]) => m.tier === 'menu').map(([id, m]) => [id, m.clearDishes])),
-    [matches],
   );
   const visibleIds = useMemo(() => places.map((p) => p.id), [places]);
 
@@ -109,6 +94,7 @@ export default function HomePage() {
 
       {selected ? (
         <PlacePanel
+          key={selected.id}
           place={selected}
           allergies={filters.allergies}
           isFavorite={isFavorite(selected.id)}
@@ -120,8 +106,8 @@ export default function HomePage() {
           places={places}
           total={restaurants.length}
           allergies={filters.allergies}
-          status={mapStatus === 'ready' && menusLoading ? 'loading' : mapStatus}
-          possibleMatches={possibleMatches}
+          status={mapStatus === 'ready' && waitingForBudget ? 'waiting' : mapStatus === 'ready' && (menusLoading || preparing) ? 'analyzing' : mapStatus}
+          matches={matches}
           radiusMiles={maxDistance}
           hoveredId={hoveredId}
           onSelect={setSelectedId}

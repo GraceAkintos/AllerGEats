@@ -175,21 +175,22 @@ export default function MapView({
         // Text search supports a rectangle, so also enforce the circular radius.
         const located = (places ?? []).filter((p) => p.location
           && distanceMiles(searchCenter, p.location.toJSON()) <= radiusMiles);
-        // Distance shown is from the user's saved location, even after the map has been moved.
-        const found = located.map((p) => ({ ...placeToApp(p), distanceMiles: distanceMiles(center, p.location.toJSON()) }));
+        // Display and sort by distance from the same center used by the radius filter.
+        const found = located.map((p) => ({ ...placeToApp(p), distanceMiles: distanceMiles(searchCenter, p.location.toJSON()) }));
 
         // After "Search this area", keep the selected restaurant (and its loaded details) even if the
         // new search didn't return it, so its details panel stays open.
         const keptId = fromMove ? selectedIdRef.current : null;
         const kept = keptId && !found.some((r) => r.id === keptId)
-          ? restaurantsRef.current?.find((r) => r.id === keptId) : null;
+          ? restaurantsRef.current?.find((r) => r.id === keptId &&
+            Number.isFinite(r.lat) && Number.isFinite(r.lng) && distanceMiles(searchCenter, r) <= radiusMiles) : null;
         const keptObject = kept ? placeObjectsRef.current.get(keptId) : null;
         const keptFetched = kept && detailsFetchedRef.current.has(keptId);
         placeObjectsRef.current = new Map(located.map((p) => [p.id, p]));
         detailsFetchedRef.current = new Set(keptFetched ? [keptId] : []);
         if (keptObject) placeObjectsRef.current.set(keptId, keptObject);
 
-        setResults({ key: searchKey, list: kept ? [...found, kept] : found, failed: false });
+        setResults({ key: searchKey, list: kept ? [...found, { ...kept, distanceMiles: distanceMiles(searchCenter, kept) }] : found, failed: false });
 
         // Fit a fresh search's results on screen; for "Search this area", leave the map where the user put it.
         if (located.length && !fromMove) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAllergens } from './allergens-context.js';
 import VerifiedTag from './VerifiedTag.jsx';
 import { isMenuFresh } from '../utils/menus.js';
@@ -8,6 +8,10 @@ import MenuButton from './MenuButton.jsx';
 import MenuPanel from './MenuPanel.jsx';
 import UserReviews from './UserReviews.jsx';
 import AllergyInformation from './AllergyInformation.jsx';
+import AiMenuAnalysisPanel from './AiMenuAnalysisPanel.jsx';
+import PossibleMatchTag from './PossibleMatchTag.jsx';
+import NeedsConfirmationTag from './NeedsConfirmationTag.jsx';
+import { allergyMatch } from '../utils/allergyMatch.js';
 
 const ICONS = {
   pin: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
@@ -50,12 +54,20 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
   const dragRef = useRef(null); // { startY } while the sheet's handle is being dragged
   const [expanded, setExpanded] = useState(false);
   const [dragY, setDragY] = useState(0);
-  const menu = useMenu(place.id);
-  // The menu panel is open for this restaurant only; picking another one closes it.
-  const [menuOpenFor, setMenuOpenFor] = useState(null);
-  const menuOpen = menuOpenFor === place.id && Boolean(menu) && isMenuFresh(menu);
+  const { menu, preparation } = useMenu(place.id);
+  const match = allergyMatch(place, allergies, menu);
+  // Menu and analysis share the adjacent panel space; only one can be open at a time.
+  const [openPanel, setOpenPanel] = useState(null);
+  const menuOpen = openPanel === 'menu' && Boolean(menu) && isMenuFresh(menu);
+  const analysisOpen = openPanel === 'analysis';
+  const menuButtonRef = useRef(null);
+  const analysisButtonRef = useRef(null);
+  const closeChildPanel = useCallback(() => {
+    setOpenPanel(null);
+    (analysisOpen ? analysisButtonRef : menuButtonRef).current?.focus();
+  }, [analysisOpen]);
 
-  // Move focus into the panel when a place is picked. Escape closes the menu panel first, then this one.
+  // Move focus into details when a place is picked. Escape closes the child panel first.
   useEffect(() => {
     panelRef.current?.focus();
   }, [place.id]);
@@ -63,12 +75,12 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== 'Escape') return;
-      if (menuOpen) setMenuOpenFor(null);
+      if (menuOpen || analysisOpen) closeChildPanel();
       else onClose();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [onClose, menuOpen]);
+  }, [onClose, menuOpen, analysisOpen, closeChildPanel]);
 
   const onHandleDown = (e) => {
     dragRef.current = { startY: e.clientY };
@@ -132,7 +144,9 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
         <div className="place__head">
           <div>
             <h2>{place.name}</h2>
-            {place.verification && <VerifiedTag />}
+            {place.verification && (allergies.length === 0 || match.tier === 'verified') && <VerifiedTag />}
+            {match.tier === 'menu' && <PossibleMatchTag dishes={match.clearDishes} />}
+            {match.tier === 'confirmation' && <NeedsConfirmationTag />}
             <div className="place__meta">
               {place.rating != null ? (
                 <>
@@ -162,14 +176,19 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
             <Icon name="heart" filled={isFavorite} /> {isFavorite ? 'Saved' : 'Favorite'}
           </button>
         </div>
-        <MenuButton menu={menu} website={place.website} isOpen={menuOpen} onOpen={() => setMenuOpenFor(place.id)} />
+        <MenuButton menu={menu} website={place.website} isOpen={menuOpen} onOpen={() => setOpenPanel('menu')} buttonRef={menuButtonRef} />
+        <button className="btn btn--secondary menu-button" type="button" ref={analysisButtonRef}
+          aria-expanded={analysisOpen} aria-controls="ai-menu-analysis-panel" onClick={() => setOpenPanel('analysis')}>
+          {analysisOpen ? 'AI analysis open' : 'View AI menu analysis'}
+        </button>
+        {match.tier === 'confirmation' && <p className="place__note">Available information does not establish a match for all your selected preferences. Confirm ingredients and preparation with restaurant staff.</p>}
 
         <AllergyInformation menu={menu} />
 
         <section className="place__section" aria-labelledby="place-allergens">
-          <h3 id="place-allergens">Allergen safety</h3>
+          <h3 id="place-allergens">Restaurant allergy verification</h3>
           {allergenRows.length === 0 ? (
-            <p className="place__note">This restaurant hasn’t verified its allergen safety yet.</p>
+            <p className="place__note">This restaurant has not verified its allergy information with us.</p>
           ) : (
             <ul className="place__allergies">
               {allergenRows.map((id) => {
@@ -189,8 +208,8 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
           )}
           <p className="place__note">
             {place.verification
-              ? `Reported by the restaurant${verifiedOn ? ` · ${verifiedOn}` : ''}. Always confirm with staff before ordering.`
-              : 'Not verified means the restaurant hasn’t told us yet. Always confirm with staff before ordering.'}
+              ? `Reported by the restaurant and approved by an AllerG Eats admin${verifiedOn ? ` · ${verifiedOn}` : ''}. Always confirm with staff before ordering.`
+              : ''}
           </p>
         </section>
 
@@ -210,7 +229,8 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
 
         <UserReviews key={place.id} placeId={place.id} />
       </aside>
-      {menuOpen && <MenuPanel place={place} menu={menu} allergies={allergies} onClose={() => setMenuOpenFor(null)} />}
+      {menuOpen && <MenuPanel place={place} menu={menu} allergies={allergies} onClose={closeChildPanel} />}
+      {analysisOpen && <AiMenuAnalysisPanel place={place} menu={menu} preparation={preparation} allergies={allergies} onClose={closeChildPanel} />}
     </>
   );
 }

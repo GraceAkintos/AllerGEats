@@ -1,105 +1,67 @@
 # AllerG Eats
 
-## Purpose
-A web application that helps users find restaurants based on food allergy safety.
+AllerG Eats is a prototype that helps people find nearby restaurants based on their food allergies and dietary preferences. Users can search by restaurant name, ZIP code, or map area, choose a distance, and filter for Gluten, Lactose, Nuts, Shellfish, or Vegan. They can view menus, explore AI findings, read reviews, and save favorites. Results show restaurant-verified information, supported menu options, or restaurants needing confirmation. AI findings stay separate from restaurant answers approved by an admin.
 
-## Technology Stack
-- React
-- Vite
-- Node.js
-- Express
-- MySQL
-- Aiven
-- GitHub
+## How the pipeline works
 
-## Current Architecture
+1. **Find restaurants.** Google Places finds up to 20 restaurants matching the search within the selected distance.
+2. **Check saved information.** Menus and scraped pages are reusable for **30 days from collection**. Current validated analysis is reused without calling Firecrawl or Gemini. If only recent dishes or scraped pages are saved, the app sends those to Gemini without scraping again. Analysis must also be under 30 days old and pass the current validation rules. Reusing or reanalyzing a menu does not restart its collection date; outdated information is refreshed when the restaurant appears in a search.
+3. **Collect missing menus.** Firecrawl reads restaurant websites, menu pages, and available allergy statements. If main-content extraction misses menu links, the app checks the page’s HTML navigation and embedded PDFs, and can follow one menu page to its PDF. Food menus rank ahead of drinks. The existing PDF reader is a fallback when Firecrawl returns no readable PDF text. Up to three restaurants are collected at a time. A shared scheduler spaces Firecrawl request starts by at least 6.5 seconds, including retries; responses can still be processed concurrently. Collection stays limited to two menu pages and one allergy page per restaurant. If a linked menu or allergy page fails, the app logs it and continues using readable pages already collected. The page text and source URLs are saved before analysis. Homepage-only source text has a 15-minute cache instead of 30 days so incomplete discovery can be retried; existing queue cooldowns still apply.
+4. **Analyze the menus.** Gemini reviews allergy and dietary information in groups of **up to five restaurants** while collection continues. Groups are split further if their input exceeds the configured budget. If Gemini returns a truncated response, the group is split into smaller requests and retried. A single restaurant that exceeds the input budget is skipped. Splitting changes request size, not the number of restaurants we try to cover, and every request counts toward the same shared limits. The queue pauses and resumes when needed; an overloaded primary model can switch to the configured fallback.
+5. **Check and save the results.** The backend checks extracted text against the restaurant’s source page, validates quoted findings, and saves valid results. A failed restaurant does not discard successful results for others; partially usable menus keep their validated dishes.
+6. **Display the findings.** Results update automatically. “View menu” opens the saved menu, and “View AI menu analysis” opens the findings with selected preferences first. Restaurant-level allergy information appears when available. Gemini may summarize it without exact-quote matching; generated text is labeled “AI allergy summary” and hidden when empty. Dish-level evidence checks and admin verification stay separate. Filters prioritize verified information and supported menu options, followed by restaurants needing confirmation; approved unsafe answers exclude a restaurant.
 
-React Frontend
-      ↓
-Express REST API
-      ↓
-Aiven MySQL Database
+## Allergy and dietary filter groups
 
-## Local development
+Your saved preferences are selected initially; you can change the active filters. When preferences are selected, restaurants appear in these three groups, in order:
 
-From `client`, run `npm install` and `npm run dev` to start the frontend on http://localhost:3000. Run `npm run build` for a production build and
-`npm run lint` to check the frontend code.
-
-## Frontend organization
-
-`client/src/App.jsx` defines the routes and shared providers. `pages/` contains
-route screens: `auth/` groups login, registration, and password recovery, while
-landing, preferences, and restaurants each have their own page file. Folder
-names do not determine URLs; the route map in `App.jsx` does.
-
-Shared UI lives in `components/`, navigation in `router/`, form helpers in
-`utils/`, and allergy options in `constants/allergens.js`. `index.css` defines
-the global baseline and `styles/pages.css` holds the shared visual design.
-
-## Frontend routing
-
-The frontend uses browser history with clean paths such as `/register`,
-`/preferences`, and `/account/preferences`. Links and form redirects navigate without reloading the app, and browser Back/Forward buttons are supported.
-Vite handles direct links and refreshes during local development.
-
-When deploying `client/dist`, configure the frontend host to serve `index.html` for application routes that do not match a static file. Keep API routes separate from this fallback. Otherwise, refreshing or directly opening a nested URL can return a 404. The Express server currently serves only the API.
-
-## Allergy information: the site crawler
-
-The crawler explores a restaurant's own website for menu, ingredient and allergy pages, extracts
-what they say, and saves it with the exact URL it came from. It runs on the server only; opening the
-map or a restaurant never starts a crawl.
-
-Code: `server/crawler/` (crawl loop, link scoring, tree-nut rules, AI checks, storage),
-`server/crawl-routes.js` (API), `server/scripts/crawlSite.js` (command line),
-`server/sql/2026-11-15_site_crawler.sql` (tables), `server/test/crawler.test.js` (offline tests).
-
-### Setup
-
-1. In `server/`, run `npm install` (adds `unpdf`, used to read PDF menus).
-2. `server/.env` needs `FIRECRAWL_API_KEY`. The other settings are optional; `server/.env.example`
-   lists them with their defaults.
-3. Create the tables once per database: `npm run crawl -- --migrate`. It only creates new tables.
-
-### Running it
-
-From `server/`:
-
-| Command | What it does |
+| Group | What it means |
 | --- | --- |
-| `npm run crawl -- --name "Craft Sushi" --free --dry-run` | Discovery only: no Firecrawl credits, nothing saved. Use this first. |
-| `npm run crawl -- --name "Craft Sushi"` | Crawl one restaurant and save the results. |
-| `npm run crawl -- --place <googlePlaceId>` | The same, by Google place ID. |
-| `npm run crawl -- --show --name "Craft Sushi"` | Print what is saved for a restaurant. |
-| `npm run crawl -- --due --limit 5` | Refresh the restaurants whose saved data is most overdue. |
-| `npm test` | Offline tests (no network, database or credits). |
+| **Restaurant verified** | Restaurant-reported answers approved by an admin support every selected preference. |
+| **Menu options found** | At least one dish has current, validated explicit menu claims supporting all selections not already covered by restaurant verification. These claims must be on the same dish, with no concerns for any selected preference. |
+| **Needs confirmation** | Available information does not establish a match for all selections. The restaurant remains visible to explore, but is not presented as a supported match. |
 
-Add `--max-credits N` to cap what a run may spend, and `--force` to extract pages again even if
-they have not changed.
+All three groups stay visible. An approved restaurant answer marked **not safe** for any selected preference excludes that restaurant. Unknown information never counts as safe. Distance limits apply to every group, and selected preferences appear first in the AI analysis panel.
 
-Admins can do the same through the API (logged in as an admin):
+## Understanding the backend terminal
 
-- `POST /api/admin/crawl/:placeId` starts a crawl in the background; `GET` on the same address
-  shows its status, pages, items and findings.
-- `GET /api/admin/crawl` lists crawls and how many findings await review.
-- `POST /api/admin/crawl/findings/:id/review` and `.../statements/:id/review` with
-  `{ "decision": "approved" }` or `"rejected"`.
-- `GET /api/restaurants/:placeId/allergy-info` is public and returns approved findings only.
+Menu processing messages start with `[menu preparation]` and appear in the backend terminal. The app displays results as they become available.
 
-### What it costs
+| Message | What it means |
+| --- | --- |
+| `QUEUED 20 restaurants — 20 waiting to be processed.` | Restaurants have been added to the queue. |
+| `CACHE … saved analysis reused; no Gemini call.` | Current results were reused; Firecrawl and Gemini were skipped. |
+| `MENU CACHE … saved menu items reused; Firecrawl skipped; Gemini analysis needed.` | Saved dishes are ready for Gemini. |
+| `SOURCE CACHE … saved source pages reused; Firecrawl skipped; Gemini analysis needed.` | Previously collected website text is being reused. |
+| `PAGE SKIPPED … continuing with available pages.` | One linked page failed; collection continues and readable pages are kept. |
+| `COLLECTED … source pages saved and ready.` | Firecrawl text was saved to the database; analysis is still pending. |
+| `ANALYZING 5 restaurants together in a Gemini request.` | A group is being submitted for analysis, subject to the shared budget. |
+| `SPLITTING … restaurants into smaller requests` | The response was truncated or the request was too large; smaller groups will be tried. |
+| `SUCCESS … menu items analyzed and saved.` | Validated dishes and findings were saved for that restaurant. |
+| `PARTIAL … saved verified dishes; excluded dishes with unverifiable menu text.` | Some dishes were saved, but the result does not cover the full menu. |
+| `ERROR … collection / Gemini request / validation / database save …` | The named restaurant failed at the indicated step; the reason follows. |
+| `OVERLOADED … (HTTP 503)` / `FALLBACK … shared budget reserved; sending the same request.` | The primary model is busy; the fallback is considered, then sent when budget allows. |
+| `PAUSED — retry at …` / `RESUMED — request budget is available` | Work is waiting for budget, then continues automatically. A pause requesting budget configuration needs configuration first. |
 
-Reading pages, following links, PDF text and the keyword rules are free. Firecrawl credits are
-spent only on AI extraction (about 5 per page, at most 4 pages per restaurant) and on rendering
-JavaScript pages (1 each, at most 2). A page whose content has not changed keeps its saved results
-and costs nothing. Each crawl's report lists the credits it used.
+`MENU_UNAVAILABLE` means the app could not find a website or readable menu. `MENU_TEXT_MISMATCH` means extracted text could not be verified against the source. Neither means a restaurant is unsuitable for an allergy.
 
-### Rules it follows
+`Menu analysis finished: …` summarizes ready, unavailable, and failed attempts. After a pause, the summary may cover only the remaining restaurants. Progress such as `[12/20]` counts finished attempts, including errors. The whole queue is finished when you see:
 
-- Every item gets a tree nut status: `contains_tree_nuts`, `explicit_free_claim`,
-  `possible_tree_nuts` or `unknown`. `unknown` never means safe.
-- AI output is checked against the page text. Items, ingredients and quotes that are not on the
-  page are dropped.
-- Everything is saved as pending and is not served publicly until an admin approves it.
-- It obeys robots.txt, does not retry sites that refuse automated requests, and does not read
-  images or scanned PDFs (they are recorded as unsupported, with their URL).
-- Scheduled refresh is off unless `CRAWL_SCHEDULE_HOURS` is set.
+```text
+[menu preparation] Queue idle: all queued restaurant attempts have finished.
+```
+
+Finished means every queued restaurant was attempted, not that every restaurant succeeded.
+
+## Technologies and resources
+
+| Resource | What we use it for |
+| --- | --- |
+| React and Vite | User interface and frontend development |
+| JavaScript, HTML, and CSS | App behavior, structure, and styling |
+| Node.js and Express | Backend API and background menu processing |
+| MySQL | Accounts, restaurants, menus, analysis, reviews, and verification data |
+| Google Maps, Places, and Geocoding | Map, restaurant search, locations, and distance filtering |
+| Firecrawl | Collecting text from restaurant websites and menus |
+| Google Gemini | AI menu extraction and allergy/dietary analysis |
+| Git and [GitHub](https://github.com/GraceAkintos/CSC-450-group-3) | Version control and team collaboration |

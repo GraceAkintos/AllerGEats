@@ -9,7 +9,6 @@ export function allergenStatus(place, id) {
   return answer.safe ? 'safe' : 'unsafe';
 }
 
-export const isVerified = (place) => Boolean(place.verification);
 export const allergenNote = (place, id) => place.verification?.allergens?.[id]?.notes ?? null;
 
 export const safeAllergies = (place, allergies) => allergies.filter((id) => allergenStatus(place, id) === 'safe');

@@ -3,7 +3,7 @@ import { useAllergens } from './allergens-context.js';
 import { DEFAULT_DISTANCE_ID, DISTANCE_OPTIONS } from '../constants/distances.js';
 
 // Filter icon button + dropdown, meant to sit at the end of the search bar.
-// `filters` is { allergies: string[], maxDistanceId: string }, owned by the parent (HomePage).
+// Filter choices stay local to the current visit, owned by HomePage.
 export default function FilterPanel({ filters, onChange, onClear }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
@@ -52,7 +52,7 @@ export default function FilterPanel({ filters, onChange, onClear }) {
       {open && (
         <div className="filter__panel" id="search-filter-panel">
           <fieldset className="filter__section">
-            <legend>Food allergies</legend>
+            <legend>Allergies & dietary preferences</legend>
             {allergensStatus === 'loading' && <p className="filter__note">Loading allergies…</p>}
             {allergensStatus === 'error' && <p className="filter__note">Couldn’t load allergies. Refresh to try again.</p>}
             <div className="chips">
@@ -63,10 +63,12 @@ export default function FilterPanel({ filters, onChange, onClear }) {
                 </label>
               ))}
             </div>
+
           </fieldset>
 
           <fieldset className="filter__section">
             <legend>Distance</legend>
+            <p className="filter__note">From your saved location, or the center chosen with “Search this area”.</p>
             <div className="filter__radios">
               {DISTANCE_OPTIONS.map((d) => (
                 <label key={d.id} className="filter__radio">
