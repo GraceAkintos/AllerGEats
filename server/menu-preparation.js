@@ -112,7 +112,8 @@ async function ensureMenuAnalysisTable(db) {
   }
   await db.query(`CREATE TABLE IF NOT EXISTS restaurant_menu_analysis (
     restaurant_id INT PRIMARY KEY, content_hash CHAR(64) NOT NULL, result_json JSON NOT NULL,
-    analyzed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)`);
+    analyzed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_menu_analysis_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (restaurant_id) ON DELETE CASCADE)`);
 }
 
 const validateCollectedStatement = (value, markdown) => textValidator(markdown)(value, 1000, 'allergyStatement');

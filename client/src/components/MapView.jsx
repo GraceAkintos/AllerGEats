@@ -51,7 +51,7 @@ const toLiteral = (latLng) => ({ lat: latLng.lat(), lng: latLng.lng() });
 // hovering either one highlights the other. visibleIds are the restaurants that pass the filters.
 export default function MapView({
   selectedId, hoveredId, allergies, visibleIds, locationAddress, searchRequest, radiusMiles,
-  onSelect, onHover, onPlacesChange, onStatusChange,
+  onSelect, onHover, onPlacesChange, onStatusChange, guest = false,
 }) {
   const { isLoaded, loadError } = useJsApiLoader({
     id: GOOGLE_MAPS_LOADER_ID,
@@ -198,7 +198,8 @@ export default function MapView({
           located.forEach((p) => bounds.extend(p.location));
           moveMap((m) => m.fitBounds(bounds, 60));
         }
-        if (found.length === 0) return;
+        // Saving needs an account, so the logged-out preview only shows Google's results.
+        if (found.length === 0 || guest) return;
 
         // Save these restaurants to our database and tag each with its restaurant_id. The pins are
         // already showing, so if saving fails the map still works — the restaurants just lack an ID.
@@ -222,7 +223,7 @@ export default function MapView({
     };
     search();
     return () => { cancelled = true; };
-  }, [map, searchKey, searchCenter, center, radiusMiles, searchQuery]);
+  }, [map, searchKey, searchCenter, center, radiusMiles, searchQuery, guest]);
 
   // Selection from either the results list or a pin loads the same details. If that fails, it's
   // tried again the next time the restaurant is selected.

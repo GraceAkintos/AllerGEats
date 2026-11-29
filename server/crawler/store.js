@@ -1,8 +1,8 @@
 // Database reads and writes for the site crawler (tables in sql/2026-11-15_site_crawler.sql).
 const { clip } = require('../scripts/scrapeMenus');
-const { statusName } = require('./allergenRules');
+const { ALLERGEN_RULES, classifyItem } = require('./allergenRules');
 
-const REVIEW_DECISIONS = ['approved', 'rejected'];
+const ITEM_ALLERGENS = Object.keys(ALLERGEN_RULES);
 
 // ---------- Crawl state ----------
 
@@ -206,7 +206,7 @@ async function replaceStatements(connection, restaurantId, pageId, statements, o
 
 async function restaurantByPlace(db, placeId) {
   const [[row]] = await db.query(
-    `SELECT r.restaurant_id, r.name, r.google_place_id, COALESCE(c.website_url, m.website_url) AS website_url
+    `SELECT r.restaurant_id, r.name, r.google_place_id, COALESCE(r.website_override, c.website_url, m.website_url) AS website_url
        FROM restaurants r
        LEFT JOIN restaurant_crawl c ON c.restaurant_id = r.restaurant_id
        LEFT JOIN restaurant_menu m ON m.restaurant_id = r.restaurant_id
@@ -234,33 +234,37 @@ const crawlSummary = (c) => (c ? {
 } : null);
 
 // A restaurant's saved allergy information, or null if the restaurant isn't in our database.
-//   review: 'approved' (default: only what an admin approved) or 'all' (also pending and rejected)
-//   allergen: the menu-item allergen to report (default tree_nuts)
+//   review:    'approved' (default: only what an admin approved), 'all' (also pending and rejected), or
+//              'public' (what users see: approved menu-item findings, and allergy statements that weren't
+//              rejected; statements are the restaurant's exact words, so they don't wait for review)
+//   allergens: the allergen ids to report (default: all of them)
+// "Unknown" findings (nothing said either way) are left out: there is nothing in them to review or show.
 // With review 'all', the crawled pages and the full crawl report are included too.
-async function allergyInfoForPlace(db, placeId, { review = 'approved', allergen = 'tree_nuts' } = {}) {
+async function allergyInfoForPlace(db, placeId, { review = 'approved', allergens = ITEM_ALLERGENS } = {}) {
   const restaurant = await restaurantByPlace(db, placeId);
   if (!restaurant) return null;
   const id = restaurant.restaurant_id;
   const all = review === 'all';
+  const statementFilter = all ? '' : review === 'public' ? "AND s.review_status <> 'rejected'" : "AND s.review_status = 'approved'";
   const [[crawl]] = await db.query('SELECT * FROM restaurant_crawl WHERE restaurant_id = ?', [id]);
   const [findings] = await db.query(
-    `SELECT a.finding_id, a.status, a.matched_terms, a.evidence_quote, a.reason, a.basis, a.detected_by, a.review_status, a.reviewed_at,
+    `SELECT a.finding_id, a.allergen_key, a.status, a.matched_terms, a.evidence_quote, a.reason, a.basis, a.detected_by, a.review_status, a.reviewed_at,
             i.item_id, i.section, i.name, i.description, i.ingredients, i.price, i.dietary_labels, i.allergen_note,
             p.url AS source_url, p.page_type
        FROM crawl_item_allergen a
        JOIN crawl_menu_item i ON i.item_id = a.item_id
        JOIN crawl_page p ON p.page_id = i.page_id
-      WHERE a.restaurant_id = ? AND a.allergen_key = ? ${all ? '' : "AND a.review_status = 'approved'"}
-      ORDER BY p.page_id, i.sort_order`,
-    [id, allergen],
+      WHERE a.restaurant_id = ? AND a.allergen_key IN (?) AND a.status <> 'unknown' ${all ? '' : "AND a.review_status = 'approved'"}
+      ORDER BY p.page_id, i.sort_order, a.allergen_key`,
+    [id, allergens],
   );
-  // Statements about this allergen, its wider group ("nuts" covers tree nuts) or allergies in general.
-  const statementKeys = allergen === 'tree_nuts' ? ['tree_nuts', 'nuts', 'general'] : [allergen, 'general'];
+  // Statements about these allergens or allergies in general.
+  const statementKeys = [...allergens, 'general'];
   const [statements] = await db.query(
     `SELECT s.statement_id, s.allergen_key, s.category, s.statement, s.scope, s.detected_by, s.review_status, s.reviewed_at,
             p.url AS source_url, p.page_type
        FROM crawl_statement s JOIN crawl_page p ON p.page_id = s.page_id
-      WHERE s.restaurant_id = ? AND s.allergen_key IN (?) ${all ? '' : "AND s.review_status = 'approved'"}
+      WHERE s.restaurant_id = ? AND s.allergen_key IN (?) ${statementFilter}
       ORDER BY s.statement_id`,
     [id, statementKeys],
   );
@@ -273,7 +277,7 @@ async function allergyInfoForPlace(db, placeId, { review = 'approved', allergen 
     placeId: restaurant.google_place_id,
     name: restaurant.name,
     websiteUrl: restaurant.website_url,
-    allergen,
+    allergens,
     crawl: crawlSummary(crawl),
     pendingReview: Number(pending.n),
     items: findings.map((f) => ({
@@ -286,7 +290,8 @@ async function allergyInfoForPlace(db, placeId, { review = 'approved', allergen 
       price: f.price,
       dietaryLabels: f.dietary_labels,
       allergenNote: f.allergen_note,
-      status: statusName(allergen, f.status),
+      allergen: f.allergen_key,
+      status: f.status,          // 'contains', 'explicit_free_claim' or 'possible'
       matchedTerms: f.matched_terms,
       evidenceQuote: f.evidence_quote,
       reason: f.reason,
@@ -323,26 +328,51 @@ async function allergyInfoForPlace(db, placeId, { review = 'approved', allergen 
   return info;
 }
 
-// Records an admin's decision on a finding ('item') or a statement. Returns false if it doesn't exist.
-async function reviewFinding(db, kind, id, decision, userId) {
-  if (!REVIEW_DECISIONS.includes(decision)) throw new Error('decision must be approved or rejected');
-  const [table, column] = kind === 'statement' ? ['crawl_statement', 'statement_id'] : ['crawl_item_allergen', 'finding_id'];
-  const [result] = await db.query(
-    `UPDATE ${table} SET review_status = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP WHERE ${column} = ?`,
-    [decision, userId, id],
+// Runs the keyword rules over menu items already saved, adding a finding for every (item, allergen)
+// pair that has none yet. Used when rules for a new allergen are added: no page is fetched and no
+// AI is called. Existing findings, and their review decisions, are left alone.
+// Returns { items, added } (added counts findings other than "unknown").
+async function reclassifySavedItems(db, restaurantId = null) {
+  const [items] = await db.query(
+    `SELECT i.item_id, i.restaurant_id, i.name, i.description, i.ingredients, i.dietary_labels, i.allergen_note,
+            GROUP_CONCAT(a.allergen_key) AS done
+       FROM crawl_menu_item i LEFT JOIN crawl_item_allergen a ON a.item_id = i.item_id
+      ${restaurantId ? 'WHERE i.restaurant_id = ?' : ''}
+      GROUP BY i.item_id, i.restaurant_id, i.name, i.description, i.ingredients, i.dietary_labels, i.allergen_note`,
+    restaurantId ? [restaurantId] : [],
   );
-  return result.affectedRows > 0;
+  const rows = [];
+  for (const item of items) {
+    const done = new Set((item.done ?? '').split(',').filter(Boolean));
+    const text = { name: item.name, description: item.description, ingredients: item.ingredients, allergenNote: item.allergen_note, labels: item.dietary_labels };
+    for (const allergen of ITEM_ALLERGENS.filter((key) => !done.has(key))) {
+      const f = classifyItem(allergen, text);
+      rows.push([
+        item.item_id, item.restaurant_id, allergen, f.status, clip(f.terms.join(', '), 300), clip(f.quote, 1000), clip(f.reason, 500),
+        f.basis, f.status === 'unknown' ? 'none' : 'keyword_rule', 'pending',
+      ]);
+    }
+  }
+  for (let i = 0; i < rows.length; i += 500) {
+    await db.query(
+      `INSERT IGNORE INTO crawl_item_allergen
+         (item_id, restaurant_id, allergen_key, status, matched_terms, evidence_quote, reason, basis, detected_by, review_status)
+       VALUES ?`,
+      [rows.slice(i, i + 500)],
+    );
+  }
+  return { items: items.length, added: rows.filter((row) => row[3] !== 'unknown').length };
 }
 
 // Restaurants whose saved data is due for a refresh, oldest first, plus ones the menu scraper knows
 // a website for that have never been crawled.
 async function dueRestaurants(db, limit) {
   const [rows] = await db.query(
-    `SELECT r.restaurant_id, r.name, r.google_place_id, COALESCE(c.website_url, m.website_url) AS website_url
+    `SELECT r.restaurant_id, r.name, r.google_place_id, COALESCE(r.website_override, c.website_url, m.website_url) AS website_url
        FROM restaurants r
        LEFT JOIN restaurant_crawl c ON c.restaurant_id = r.restaurant_id
        LEFT JOIN restaurant_menu m ON m.restaurant_id = r.restaurant_id
-      WHERE COALESCE(c.website_url, m.website_url) IS NOT NULL
+      WHERE COALESCE(r.website_override, c.website_url, m.website_url) IS NOT NULL
         AND (c.restaurant_id IS NULL OR (c.next_refresh_at <= CURRENT_TIMESTAMP AND c.status <> 'running'))
       ORDER BY c.next_refresh_at IS NULL DESC, c.next_refresh_at, r.restaurant_id
       LIMIT ?`,
@@ -351,19 +381,7 @@ async function dueRestaurants(db, limit) {
   return rows;
 }
 
-async function crawlList(db, limit = 100) {
-  const [rows] = await db.query(
-    `SELECT r.google_place_id, r.name, c.*,
-            (SELECT COUNT(*) FROM crawl_item_allergen a WHERE a.restaurant_id = c.restaurant_id AND a.review_status = 'pending' AND a.status <> 'unknown')
-          + (SELECT COUNT(*) FROM crawl_statement s WHERE s.restaurant_id = c.restaurant_id AND s.review_status = 'pending') AS pending_review
-       FROM restaurant_crawl c JOIN restaurants r ON r.restaurant_id = c.restaurant_id
-      ORDER BY c.started_at DESC LIMIT ?`,
-    [limit],
-  );
-  return rows.map((row) => ({ placeId: row.google_place_id, name: row.name, pendingReview: Number(row.pending_review), ...crawlSummary(row) }));
-}
-
 module.exports = {
-  beginCrawl, finishCrawl, savedPages, savePage, restaurantByPlace, allergyInfoForPlace, reviewFinding, dueRestaurants, crawlList,
-  REVIEW_DECISIONS,
+  beginCrawl, finishCrawl, savedPages, savePage, restaurantByPlace, allergyInfoForPlace, dueRestaurants,
+  reclassifySavedItems, ITEM_ALLERGENS,
 };

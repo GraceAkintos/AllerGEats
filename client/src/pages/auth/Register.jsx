@@ -26,7 +26,7 @@ export default function Register() {
     setError('');
     try {
       await authenticate('register', values);
-      toast.success('Registered successfully. Choose your preferences next.');
+      toast.success('Account created. Check your email for a verification link, then choose your preferences.');
       form.reset();
       navigate('/preferences');
     } catch (err) { setError(err.message); }
@@ -55,6 +55,9 @@ export default function Register() {
         <Field label="Confirm password" type="password" placeholder="Re-enter your password" autoComplete="new-password" {...form.bind('confirmPassword')} />
 
         <button className="btn btn--primary btn--block btn--lg" type="submit" disabled={pending}>{pending ? "Please wait…" : "Create account"}</button>
+        <p className="auth__sub" style={{ marginTop: '12px', fontSize: '13px' }}>
+          By creating an account, you agree to our <Link className="link" to="/privacy">Privacy Policy</Link>.
+        </p>
       </form>
     </AuthLayout>
   );

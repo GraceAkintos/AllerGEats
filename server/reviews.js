@@ -31,6 +31,10 @@ function createReviewsRouter(db, { origin }) {
     if (!req.is('application/json')) return res.status(415).json({ message: 'Send JSON data.' });
     next();
   }, createRequireSession(db), async (req, res) => {
+    // Only an explicit NULL means unverified (see publicUser in auth.js).
+    if (req.user.email_verified_at === null) {
+      return res.status(403).json({ code: 'EMAIL_UNVERIFIED', message: 'Verify your email address before posting reviews. You can resend the link from your profile.' });
+    }
     const { rating, comment, allergenId } = req.body || {};
     if (!Number.isInteger(rating) || rating < 1 || rating > 5 ||
         typeof comment !== 'string' || comment.trim().length < 10 || comment.trim().length > 1000 ||

@@ -8,6 +8,7 @@ import MenuButton from './MenuButton.jsx';
 import MenuPanel from './MenuPanel.jsx';
 import UserReviews from './UserReviews.jsx';
 import AllergyInformation from './AllergyInformation.jsx';
+import { useWebsiteAllergyInfo } from '../utils/useWebsiteAllergyInfo.js';
 import AiMenuAnalysisPanel from './AiMenuAnalysisPanel.jsx';
 import PossibleMatchTag from './PossibleMatchTag.jsx';
 import NeedsConfirmationTag from './NeedsConfirmationTag.jsx';
@@ -55,6 +56,8 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
   const [expanded, setExpanded] = useState(false);
   const [dragY, setDragY] = useState(0);
   const { menu, preparation } = useMenu(place.id);
+  // Allergy statements the site crawler quoted from the restaurant's website (shown in AllergyInformation).
+  const { info: websiteInfo } = useWebsiteAllergyInfo(place.id);
   const match = allergyMatch(place, allergies, menu);
   // Menu and analysis share the adjacent panel space; only one can be open at a time.
   const [openPanel, setOpenPanel] = useState(null);
@@ -183,7 +186,7 @@ export default function PlacePanel({ place, allergies, isFavorite, onToggleFavor
         </button>
         {match.tier === 'confirmation' && <p className="place__note">Available information does not establish a match for all your selected preferences. Confirm ingredients and preparation with restaurant staff.</p>}
 
-        <AllergyInformation menu={menu} />
+        <AllergyInformation menu={menu} websiteInfo={websiteInfo} />
 
         <section className="place__section" aria-labelledby="place-allergens">
           <h3 id="place-allergens">Restaurant allergy verification</h3>

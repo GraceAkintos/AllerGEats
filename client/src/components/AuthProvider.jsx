@@ -38,5 +38,11 @@ export default function AuthProvider({ children }) {
     requestId.current += 1;
     setSession({ user: null, loading: false, error: '' });
   };
-  return <AuthContext.Provider value={{ ...session, refresh, authenticate, logout, savePreferences }}>{children}</AuthContext.Provider>;
+  const deleteAccount = async (values) => {
+    const { message } = await authRequest('delete-account', values);
+    requestId.current += 1;
+    setSession({ user: null, loading: false, error: '' });
+    return message;
+  };
+  return <AuthContext.Provider value={{ ...session, refresh, authenticate, logout, savePreferences, deleteAccount }}>{children}</AuthContext.Provider>;
 }

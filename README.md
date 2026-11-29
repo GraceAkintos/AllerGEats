@@ -2,6 +2,24 @@
 
 AllerG Eats is a prototype that helps people find nearby restaurants based on their food allergies and dietary preferences. Users can search by restaurant name, ZIP code, or map area, choose a distance, and filter for Gluten, Lactose, Nuts, Shellfish, or Vegan. They can view menus, explore AI findings, read reviews, and save favorites. Results show restaurant-verified information, supported menu options, or restaurants needing confirmation. AI findings stay separate from restaurant answers approved by an admin.
 
+## Getting started
+
+1. **Install:** run `npm install` in both the `server` and `client` folders.
+2. **Database:** create it from [`server/db/schema.sql`](server/db/schema.sql):
+   ```bash
+   mysql -u <user> -p -e "CREATE DATABASE allerg_eats CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci"
+   mysql -u <user> -p allerg_eats < server/db/schema.sql
+   ```
+3. **Settings:** copy `server/.env.example` to `server/.env` and fill in the database, Firecrawl, Gemini and Gmail (for account emails) settings. Put the Google Maps key in `client/.env` as `VITE_GOOGLE_MAPS_API_KEY`.
+4. **Run:** `npm run dev` in `server` (API on port 5001) and in `client` (app on http://localhost:3000).
+5. **Test:** `npm test` in `server`.
+
+Schema changes for an existing database go in dated files in [`server/db/migrations/`](server/db/migrations/); run one with `node scripts/runSql.js db/migrations/<file>.sql` from `server`, and update `schema.sql` to match.
+
+## Accounts
+
+Users sign up with an email address and get a verification link by email (verified email is needed to post reviews). They can reset a forgotten password by email, change their name, email and password, and delete their account from the Profile page. Favorites are saved to the account. See the [Privacy Policy](client/src/pages/PrivacyPolicy.jsx) page (`/privacy`) for what is stored.
+
 ## How the pipeline works
 
 1. **Find restaurants.** Google Places finds up to 20 restaurants matching the search within the selected distance.
@@ -10,6 +28,14 @@ AllerG Eats is a prototype that helps people find nearby restaurants based on th
 4. **Analyze the menus.** Gemini reviews allergy and dietary information in groups of **up to five restaurants** while collection continues. Groups are split further if their input exceeds the configured budget. If Gemini returns a truncated response, the group is split into smaller requests and retried. A single restaurant that exceeds the input budget is skipped. Splitting changes request size, not the number of restaurants we try to cover, and every request counts toward the same shared limits. The queue pauses and resumes when needed; an overloaded primary model can switch to the configured fallback.
 5. **Check and save the results.** The backend checks extracted text against the restaurant’s source page, validates quoted findings, and saves valid results. A failed restaurant does not discard successful results for others; partially usable menus keep their validated dishes.
 6. **Display the findings.** Results update automatically. “View menu” opens the saved menu, and “View AI menu analysis” opens the findings with selected preferences first. Restaurant-level allergy information appears when available. Gemini may summarize it without exact-quote matching; generated text is labeled “AI allergy summary” and hidden when empty. Dish-level evidence checks and admin verification stay separate. Filters prioritize verified information and supported menu options, followed by restaurants needing confirmation; approved unsafe answers exclude a restaurant.
+
+## Site crawler (restaurant allergy statements)
+
+The site crawler reads a restaurant's website more deeply than the pipeline (up to 12 pages, about 25 Firecrawl credits) to find its allergy statements: policies, shared-equipment and cross-contact warnings. Each statement is the restaurant's exact words, checked against the page, and is shown in the restaurant panel under **Restaurant published allergy statement** with a link to its source.
+
+- It runs automatically when a logged-in user opens a restaurant that was never crawled or was last crawled 30+ days ago, up to `CRAWL_AUTO_DAILY_LIMIT` crawls a day (default 10). `CRAWL_AUTO=off` in `server/.env` turns it off.
+- To crawl by hand: `npm run crawl -- --name "Craft Sushi"` from `server`.
+- If Google lists no website for a restaurant (or only Facebook or a delivery app), set one in the database: `UPDATE restaurants SET website_override = 'https://…' WHERE google_place_id = '…';`
 
 ## Allergy and dietary filter groups
 
@@ -64,4 +90,5 @@ Finished means every queued restaurant was attempted, not that every restaurant 
 | Google Maps, Places, and Geocoding | Map, restaurant search, locations, and distance filtering |
 | Firecrawl | Collecting text from restaurant websites and menus |
 | Google Gemini | AI menu extraction and allergy/dietary analysis |
+| Gmail (Nodemailer) | Email verification and password reset emails |
 | Git and [GitHub](https://github.com/GraceAkintos/CSC-450-group-3) | Version control and team collaboration |

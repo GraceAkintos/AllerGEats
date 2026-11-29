@@ -8,6 +8,7 @@ import PlacePanel from '../components/PlacePanel.jsx';
 import { PreferencesContext } from '../components/preferences-context.js';
 import RestaurantList from '../components/RestaurantList.jsx';
 import { useToast } from '../components/toast-context.js';
+import Link from '../router/Link.jsx';
 import { navigate } from '../router/navigation.js';
 import { useFavorites } from '../utils/useFavorites.js';
 import { DEFAULT_DISTANCE_ID, DISTANCE_OPTIONS } from '../constants/distances.js';
@@ -16,14 +17,16 @@ import { useMenus } from '../utils/useMenus.js';
 
 const EMPTY_FILTERS = { allergies: [], maxDistanceId: DEFAULT_DISTANCE_ID };
 
-export default function HomePage() {
+// `guest`: shown to visitors who aren't logged in. The page is visible but can't be used; a prompt
+// on top asks them to log in or sign up. Nothing that needs an account is loaded.
+export default function HomePage({ guest = false }) {
   const toast = useToast();
   const { user, logout } = useAuth();
   const { preferences } = useContext(PreferencesContext);
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [hoveredId, setHoveredId] = useState(null);
-  const { isFavorite, toggleFavorite: toggleSaved } = useFavorites(user.id);
+  const { isFavorite, toggleFavorite: toggleSaved } = useFavorites(user?.id ?? null);
   const [restaurants, setRestaurants] = useState([]);
   // Start each visit with the account's saved allergies. Filter edits stay local
   // so changing or clearing a search doesn't overwrite account preferences.
@@ -42,7 +45,7 @@ export default function HomePage() {
 
   // MapView enforces radius. Within it, prioritize verified answers and supported menu
   // options, then retain restaurants needing confirmation.
-  const menuIds = useMemo(() => restaurants.map((p) => p.id), [restaurants]);
+  const menuIds = useMemo(() => (guest ? [] : restaurants.map((p) => p.id)), [guest, restaurants]);
   const { menus, loading: menusLoading, preparing, waitingForBudget } = useMenus(menuIds);
   const matches = useMemo(
     () => new Map(restaurants.map((p) => [p.id, allergyMatch(p, filters.allergies, menus.get(p.id))])),
@@ -78,7 +81,10 @@ export default function HomePage() {
 
   return (
     <div className="home">
+      {/* `inert` makes everything underneath unclickable and skipped by the keyboard for guests. */}
+      <div className="home__content" inert={guest || undefined}>
       <MapView
+        guest={guest}
         selectedId={selected?.id ?? null}
         hoveredId={hoveredId}
         allergies={filters.allergies}
@@ -144,8 +150,24 @@ export default function HomePage() {
           <button className="btn btn--primary" type="submit">Search</button>
         </form>
 
-        <NavMenu onSignOut={onSignOut} />
+        {!guest && <NavMenu onSignOut={onSignOut} />}
       </header>
+      </div>
+
+      {guest && (
+        <div className="guest-gate" role="dialog" aria-modal="true" aria-labelledby="guest-gate-title">
+          <div className="guest-gate__card">
+            <Logo />
+            <h1 id="guest-gate-title">Log in to find restaurants</h1>
+            <p>Create a free account to search restaurants that match your allergies and dietary preferences, save favorites and read reviews.</p>
+            <div className="guest-gate__actions">
+              <Link className="btn btn--primary btn--lg btn--block" to="/register">Sign up</Link>
+              <Link className="btn btn--secondary btn--lg btn--block" to="/login">Log in</Link>
+            </div>
+            <Link className="link" to="/">Back to the home page</Link>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
