@@ -25,6 +25,10 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 const { listAllergens } = require('../allergens');
+const { getGeminiBudget } = require('../gemini-budget');
+const { analyzeMenu, hashMenu } = require('../menu-analysis');
+const { menuForPlace } = require('../menus');
+const { savePrepared } = require('../menu-preparation');
 
 const SQUARE = { latitude: 37.20856, longitude: -93.29224 }; // Park Central Square springfield MO
 const REFRESH_DAYS = 30;     // menus checked more recently than this are skipped (unless use --force)
@@ -34,7 +38,6 @@ const MAX_ITEMS = 250;
 const EXTRACTION_SOURCE = 'menu-scraper';
 const EXTRACTION_VERSION = `${EXTRACTION_SOURCE}-2`;
 const CREDIT_RESERVE = 50;   // stop while at least this many Firecrawl credits are left
-const SCRAPE_GAP_MS = 6500;  // free plan allows 10 scrapes a minute
 const ORDERING_SITES = /(^|\.)(toasttab|doordash|grubhub|ubereats|chownow|square\.site|squareup|order\.online|menufy|clover|spoton|olo|slicelife|beyondmenu)\.\w+$/i;
 const SOCIAL_SITES = /(^|\.)(facebook|instagram|tiktok|x|twitter)\.com$/i;
 
@@ -53,7 +56,7 @@ const PRECHECK = flag('precheck');
 const LIKELY_ONLY = flag('likely-only');
 
 const FIRECRAWL_KEY = process.env.FIRECRAWL_API_KEY;
-const GOOGLE_KEY = process.env.GOOGLE_MAPS_API_KEY ?? readClientGoogleKey();
+const GOOGLE_KEY = process.env.GOOGLE_MAPS_API_KEY || readClientGoogleKey();
 
 function readClientGoogleKey() {
   try {
@@ -118,29 +121,8 @@ async function nearbyRestaurants(wanted) {
 
 // ---------- Firecrawl ----------
 
-let lastScrapeAt = 0;
-async function firecrawl(endpoint, body) {
-  if (endpoint === 'scrape') {
-    await sleep(Math.max(0, lastScrapeAt + SCRAPE_GAP_MS - Date.now()));
-    lastScrapeAt = Date.now();
-  }
-  for (let attempt = 1; ; attempt += 1) {
-    const res = await fetch(`https://api.firecrawl.dev/v2/${endpoint}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${FIRECRAWL_KEY}` },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.status === 429 && attempt < 4) { // rate limited (free plan: 10 scrapes a minute)
-      console.log('    rate limited, waiting 15s…');
-      await sleep(15000);
-      continue;
-    }
-    if (res.status === 402) throw new Error('Firecrawl: out of credits');
-    if (!res.ok || data.success === false) throw new Error(`Firecrawl ${endpoint}: ${data.error ?? res.status}`);
-    return data;
-  }
-}
+// Share start reservations with automatic collection and the admin crawler.
+const { request: firecrawl } = require('../crawler/firecrawl');
 
 async function remainingCredits() {
   const res = await fetch('https://api.firecrawl.dev/v2/team/credit-usage', { headers: { Authorization: `Bearer ${FIRECRAWL_KEY}` } });
@@ -462,7 +444,9 @@ const isLikely = (check) => check.words.length > 0 || check.allergyPages.length 
 
 // ---------- Database ----------
 
-async function saveMenu(db, restaurantId, menu) {
+async function saveMenu(db, restaurantId, menu, preferences, generate) {
+  // Finish Gemini analysis before replacing any saved menu or evidence.
+  const analysis = menu.items.length ? await analyzeMenu(menu, preferences, generate) : null;
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
@@ -480,6 +464,12 @@ async function saveMenu(db, restaurantId, menu) {
         'INSERT INTO menu_item (restaurant_id, section, name, description, dietary_labels, sort_order) VALUES ?',
         [menu.items.map((item, i) => [restaurantId, item.section, item.name, item.description, item.labels, i])],
       );
+    }
+    if (analysis) {
+      await connection.query(`INSERT INTO restaurant_menu_analysis (restaurant_id, content_hash, result_json)
+        VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE content_hash = VALUES(content_hash),
+        result_json = VALUES(result_json), analyzed_at = CURRENT_TIMESTAMP`,
+      [restaurantId, hashMenu(menu), JSON.stringify(analysis)]);
     }
     // Evidence is an array only after a valid extraction (possibly empty: "no evidence"). null means
     // the extraction was missing or invalid, so the previous evidence is kept as it was.
@@ -606,7 +596,7 @@ async function scrapeRestaurant(db, restaurant, existing, allergyPageUrl) {
   if (existing?.source === 'scraped' && existing.menu_url === menuUrl && existing.content_hash) {
     const texts = [(await readPage(menuUrl)).markdown];
     if (allergyUrl) texts.push((await readPage(allergyUrl).catch(() => ({ markdown: '' }))).markdown);
-    if (fingerprint(texts) === existing.content_hash) return { unchanged: true, summary: 'unchanged since last time' };
+    if (fingerprint(texts) === existing.content_hash) return { unchanged: true, sourceText: texts.join('\n\n'), summary: 'unchanged since last time' };
   }
 
   const menuPage = await readPage(menuUrl, extraction.menu);
@@ -637,7 +627,7 @@ async function scrapeRestaurant(db, restaurant, existing, allergyPageUrl) {
     };
   }
   return {
-    ...base, source: 'scraped', menuUrl: clip(menuUrl, 500), allergyStatement, hash, scrapedAt: new Date(), items,
+    ...base, sourceText: [menuPage.markdown, allergy?.page?.markdown].filter(Boolean).join('\n\n'), source: 'scraped', menuUrl: clip(menuUrl, 500), allergyStatement, hash, scrapedAt: new Date(Math.floor(Date.now() / 1000) * 1000), items,
     ...found,
     summary: `${items.length} dishes${allergyStatement ? ' + allergy statement' : ''}${summary}`,
   };
@@ -720,10 +710,13 @@ async function main() {
   // A dry run re-reads everything, so it shows what extraction would give now.
   const existingById = DRY_RUN ? new Map() : savedById;
 
-  const allergenIds = (await listAllergens(db)).map((a) => a.id);
+  const preferences = await listAllergens(db);
+  const allergenIds = preferences.map((a) => a.id);
   if (allergenIds.length === 0) throw new Error('The allergens table is empty');
   extraction = menuExtraction(allergenIds);
 
+  const geminiBudget = getGeminiBudget();
+  await geminiBudget.check();
   let credits = await remainingCredits();
   if (credits != null) console.log(`Firecrawl credits left: ${credits}`);
   const counts = { scraped: 0, link: 0, none: 0, unchanged: 0, skipped: 0, failed: 0 };
@@ -742,16 +735,23 @@ async function main() {
     const existing = existingById.get(restaurantId);
     const label = `${i + 1}. ${restaurant.name} (${restaurant.miles.toFixed(2)} mi)`;
     const fresh = existing && Date.now() - new Date(existing.checked_at).getTime() < REFRESH_DAYS * 864e5;
-    if (fresh && !FORCE) {
+    const { isAnalysisFresh } = await import('../../shared/menu-analysis.mjs');
+    const savedAnalysis = fresh && !FORCE ? await menuForPlace(db, restaurant.placeId) : null;
+    if (fresh && !FORCE && (existing.source !== 'scraped' || isAnalysisFresh(savedAnalysis))) {
       console.log(`${label}: checked ${new Date(existing.checked_at).toLocaleDateString()}, skipping (use --force to re-read)`);
       counts.skipped += 1;
       continue;
     }
     try {
+      await geminiBudget.check();
       const menu = await scrapeRestaurant(db, restaurant, existing, checks.get(restaurant.placeId)?.allergyPages[0]);
       console.log(`${label}: ${menu.summary}`);
       counts[menu.unchanged ? 'unchanged' : menu.source] += 1;
       if (DRY_RUN) {
+        if (menu.items?.length) {
+          const analysis = await analyzeMenu(menu, preferences);
+          console.log(`     Gemini analyzed ${analysis.items.length} dishes across ${analysis.preferences.length} preferences`);
+        }
         if (menu.items?.length) menu.items.slice(0, 3).forEach((item) => console.log(`     - ${item.name}${item.labels ? ` [${item.labels}]` : ''}`));
         if (menu.allergyStatement) console.log(`     allergy statement: "${menu.allergyStatement.slice(0, 120)}"`);
         (menu.evidence ?? []).forEach((e) => console.log(`     evidence [${e.allergen} / ${e.category} / ${e.scope}]${e.via ? ` (${e.via})` : ''}`
@@ -759,14 +759,21 @@ async function main() {
         (menu.dropped ?? []).forEach((d) => console.log(`     dropped (${d.reason}): "${d.statement}"`));
         (menu.possiblyMissed ?? []).forEach((text) => console.log(`     possibly missed, check by hand: "${text}"`));
       } else if (menu.unchanged) {
+        const saved = await menuForPlace(db, restaurant.placeId);
+        const { isAnalysisFresh } = await import('../../shared/menu-analysis.mjs');
+        if (saved?.items?.length && !isAnalysisFresh(saved)) {
+          const refreshed = { ...saved, sourceText: menu.sourceText, scrapedAt: new Date(Math.floor(Date.now() / 1000) * 1000) };
+          const analysis = await analyzeMenu(refreshed, preferences);
+          await savePrepared(db, restaurantId, refreshed, analysis, { replaceMenu: true });
+        }
         await db.query('UPDATE restaurant_menu SET checked_at = CURRENT_TIMESTAMP WHERE restaurant_id = ?', [restaurantId]);
       } else {
-        await saveMenu(db, restaurantId, menu);
+        await saveMenu(db, restaurantId, menu, preferences);
       }
     } catch (error) {
       console.log(`${label}: FAILED, ${error.sqlMessage ?? error.message}`);
       counts.failed += 1;
-      if (/out of credits/.test(error.message)) break;
+      if (/out of credits/.test(error.message) || ['GEMINI_BUDGET_PAUSED', 'GEMINI_BUDGET_CONFIG_REQUIRED'].includes(error.code)) break;
     }
   }
   console.log(`\nDone. Scraped ${counts.scraped}, link only ${counts.link}, no menu ${counts.none}, `
@@ -785,7 +792,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  checkEvidence, backupEvidence, saveEvidence,
+  checkEvidence, backupEvidence, saveEvidence, saveMenu,
   // Reused by the site crawler (server/crawler):
   menuExtraction, looseText, host, clip, evidenceScope,
   EVIDENCE_CATEGORIES, CATEGORY_WORDS, ORDERING_SITES, SOCIAL_SITES, CREDIT_RESERVE, GOOGLE_KEY,

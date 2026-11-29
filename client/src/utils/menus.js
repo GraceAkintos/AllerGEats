@@ -1,14 +1,13 @@
-// A restaurant's menu as collected by the menu scraper (server/scripts/scrapeMenus.js), or null:
-// { source: 'scraped' | 'link' | 'none', websiteUrl, menuUrl, allergyStatement, scrapedAt, items }.
-export async function fetchMenu(placeId) {
-  const response = await fetch(`/api/restaurants/${encodeURIComponent(placeId)}/menu`, { credentials: 'same-origin' });
+import { MENU_MAX_AGE_DAYS } from '../../../shared/menu-analysis.mjs';
+
+// Saved menu and background preparation status, shared by filters and restaurant details.
+export async function fetchMenuState(placeId) {
+  const response = await fetch(`/api/restaurants/${encodeURIComponent(placeId)}/menu`, { credentials: 'same-origin', cache: 'no-store' });
   if (!response.ok) throw new Error(`Loading the menu failed (${response.status})`);
-  const { menu } = await response.json();
-  return menu;
+  return response.json();
 }
 
 // Scraped menus are copies that go out of date; older than this, link to the live menu instead.
-export const MENU_MAX_AGE_DAYS = 90;
 export const isMenuFresh = (menu) =>
   Boolean(menu?.scrapedAt) && Date.now() - new Date(menu.scrapedAt).getTime() < MENU_MAX_AGE_DAYS * 864e5;
 

@@ -1,5 +1,5 @@
 // Turns google.maps.places.Place instances (Places API — New) into the shape the homepage
-// components expect (see the old src/data/places.js for the placeholder version of this shape).
+// components expect, including coordinates, ratings and restaurant details.
 const PRICE_LABELS = {
   PRICE_LEVEL_FREE: 'Free',
   PRICE_LEVEL_INEXPENSIVE: '$',

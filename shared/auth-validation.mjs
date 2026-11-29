@@ -69,5 +69,3 @@ export const validateRegisterForm = ({ firstName, lastName, email, password, con
     password: validatePassword(password),
     confirmPassword: validateConfirmPassword(password, confirmPassword),
   });
-
-export const validateForgotForm = ({ email }) => compact({ email: validateEmail(email) });

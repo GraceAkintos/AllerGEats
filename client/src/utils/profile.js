@@ -1,6 +1,5 @@
 import { validateConfirmPassword, validateEmail, validateName, validatePassword } from '../../../shared/auth-validation.mjs';
 
-export const EMPTY_PROFILE = { firstName: '', lastName: '', email: '' };
 export const EMPTY_PASSWORD_CHANGE = { currentPassword: '', newPassword: '', confirmNewPassword: '' };
 
 const compact = (errors) => Object.fromEntries(Object.entries(errors).filter(([, msg]) => msg));

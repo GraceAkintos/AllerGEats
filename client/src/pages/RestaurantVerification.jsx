@@ -64,7 +64,7 @@ export default function RestaurantVerification() {
             <h1>Restaurant verification</h1>
             <p className="verification__intro">Help guests understand which allergies and dietary preferences your restaurant can accommodate.</p>
             <RestaurantPicker restaurant={restaurant} onChange={chooseRestaurant} disabled={pending} />
-            <form noValidate onSubmit={form.handleSubmit(submit)} aria-busy={pending}>
+            <form noValidate onSubmit={(event) => form.handleSubmit(submit)(event)} aria-busy={pending}>
               <fieldset className="verification__details" disabled={pending}>
                 <legend>Restaurant &amp; contact details</legend>
                 <Field label="Contact name (optional)" autoComplete="name" maxLength={100} {...form.bind('contactName')} />

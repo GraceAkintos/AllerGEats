@@ -4,6 +4,7 @@
   "description": "",
   "main": "server.js",
   "scripts": {
+    "prepare-menu": "node scripts/prepareMenu.js",
     "start": "node server.js",
     "dev": "nodemon server.js",
     "scrape-menus": "node scripts/scrapeMenus.js",
@@ -15,7 +16,6 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@react-google-maps/api": "^2.20.8",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
