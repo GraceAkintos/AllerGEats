@@ -61,7 +61,15 @@ const compact = (errors) => Object.fromEntries(Object.entries(errors).filter(([,
 export const validateLoginForm = ({ email, password }) =>
   compact({ email: validateEmail(email), password: validateLoginPassword(password) });
 
-export const validateRegisterForm = ({ firstName, lastName, email, password, confirmPassword }) =>
+export const validateForgotPasswordForm = ({ email }) => compact({ email: validateEmail(email) });
+
+export const validateResetPasswordForm = ({ newPassword, confirmNewPassword }) =>
+  compact({
+    newPassword: validatePassword(newPassword),
+    confirmNewPassword: validateConfirmPassword(newPassword, confirmNewPassword),
+  });
+
+export const validateRegisterForm =({ firstName, lastName, email, password, confirmPassword }) =>
   compact({
     firstName: validateName(firstName, 'First name'),
     lastName: validateName(lastName, 'Last name'),

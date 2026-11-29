@@ -9,7 +9,7 @@
     "dev": "nodemon server.js",
     "scrape-menus": "node scripts/scrapeMenus.js",
     "crawl": "node scripts/crawlSite.js",
-    "test": "node --test"
+    "test": "node --test \"test/*.test.js\""
   },
   "keywords": [],
   "author": "",
@@ -20,6 +20,7 @@
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "mysql2": "^3.24.4",
+    "nodemailer": "^10.6.1",
     "unpdf": "1.9.1"
   },
   "devDependencies": {

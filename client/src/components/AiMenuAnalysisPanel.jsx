@@ -17,6 +17,24 @@ function sourceLink(value) {
   }
 }
 
+// Why there is no analysis, by the status the server's preparation queue reports.
+function statusMessage(preparation) {
+  const retryTime = preparation?.retryAt
+    ? new Date(preparation.retryAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+    : null;
+  switch (preparation?.status) {
+    case 'load_error': return 'We couldn’t load the menu analysis. Please try again.';
+    case 'unavailable': return 'Our app couldn’t find a readable online menu for this restaurant.';
+    case 'waiting_for_budget': return `Menu analysis is paused because the daily AI request limit was reached. It will resume automatically${retryTime ? ` around ${retryTime}` : ''}.`;
+    case 'budget_setup_required':
+    case 'setup_required': return 'AI menu analysis isn’t set up on the server yet.';
+    case 'budget_input_too_large': return 'This restaurant’s menu is too large to analyze automatically.';
+    case 'busy': return 'Many restaurants are being analyzed right now. Search this area again in a few minutes.';
+    case 'failed': return 'We couldn’t analyze this menu this time. It will be tried again when you search this area after 15 minutes.';
+    default: return 'AI analysis isn’t available for this restaurant yet.';
+  }
+}
+
 export default function AiMenuAnalysisPanel({ place, menu, preparation, allergies = [], onClose }) {
   const panelRef = useRef(null);
   const { labelFor } = useAllergens();
@@ -24,14 +42,7 @@ export default function AiMenuAnalysisPanel({ place, menu, preparation, allergie
 
   const analysis = menu?.analysis;
   const loading = menu === undefined || ['queued', 'collecting', 'analyzing'].includes(preparation?.status);
-  const unavailable = preparation?.status === 'unavailable';
-  const message = loading
-  ? 'Analyzing the menu, please wait…'
-  : preparation?.status === 'load_error'
-    ? 'We couldn’t load the menu analysis. Please try again.'
-    : unavailable
-      ? 'Our app couldn’t find a readable online menu for this restaurant.'
-      : 'AI analysis isn’t available for this restaurant yet.';
+  const message = loading ? 'Analyzing the menu, please wait…' : statusMessage(preparation);
   const known = (analysis?.items ?? []).flatMap((item) => item.findings
     .filter((finding) => finding.status !== 'unknown')
     .map((finding) => ({ ...finding, index: item.index, name: item.name })));
@@ -55,6 +66,7 @@ export default function AiMenuAnalysisPanel({ place, menu, preparation, allergie
       {analysis ? (
         <div className="allergy-information__analysis">
           <p className="place__note">Analyzed by Gemini from the collected menu. All available allergy and dietary findings are shown.</p>
+          {analysis.fromImage && <p className="allergy-information__warning">This menu was read from a photo or scanned file, so the text may contain transcription errors. Check dish details against the original menu.</p>}
           {analysis.partial && <p className="place__note">Some dishes could not be verified and are excluded from this analysis.</p>}
           {!isAnalysisFresh(menu) && <p className="allergy-information__warning">This analysis is outdated. It is not used for preference matches.</p>}
           {known.length > 0 ? (

@@ -13,9 +13,10 @@ const {
 const { ALLERGEN_RULES, classifyItem, namesAllergen, mentionsAllergen, makesFreeClaim } = require('./allergenRules');
 
 // Bump when the prompt, schema or checks change: pages are then extracted again even if unchanged.
-const EXTRACTION_VERSION = 'site-crawler-1';
+// (2: all five app allergens instead of tree nuts only.)
+const EXTRACTION_VERSION = 'site-crawler-2';
 const MAX_ITEMS = 250;
-const ITEM_ALLERGENS = Object.keys(ALLERGEN_RULES); // ['tree_nuts'] for now
+const ITEM_ALLERGENS = Object.keys(ALLERGEN_RULES); // nuts, gluten, lactose, shellfish, vegan
 
 const ITEMS_SCHEMA = {
   type: 'array',
@@ -131,7 +132,7 @@ function decideStatus(allergenKey, item, aiClaim, pageTight) {
       return { allergen: allergenKey, status: 'contains', terms: named, quote, basis: 'published', reason: 'matched to this item by AI', detectedBy: 'ai' };
     }
     if (quoteIsReal && mentionsAllergen(allergenKey, quote)) {
-      return { allergen: allergenKey, status: 'possible', terms: ['nuts'], quote, basis: 'published', reason: `the page's wording does not name ${label} specifically`, detectedBy: 'ai' };
+      return { allergen: allergenKey, status: 'possible', terms: [], quote, basis: 'published', reason: `the page's wording does not name ${label} specifically`, detectedBy: 'ai' };
     }
     if (byRule.status !== 'unknown') return finding;
     return {

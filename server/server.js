@@ -6,9 +6,10 @@ const db = require("./db");
 const { listAllergens } = require("./allergens");
 const { createSearchSyncHandler } = require('./restaurant-search');
 const { menuForPlace } = require("./menus");
-const { createAdminCrawlRouter, publicAllergyInfo, startCrawlSchedule } = require("./crawl-routes");
+const { publicAllergyInfo, startCrawlSchedule, createAutoCrawler } = require("./crawl-routes");
 
-const { createAuthRouter, createRequireSession } = require("./auth");
+const { createAuthRouter, createRequireSession, sessionUser } = require("./auth");
+const { startSessionCleanup } = require("./session-cleanup");
 const { createMenuQueue } = require('./menu-queue');
 const { ensureMenuAnalysisTable } = require('./menu-preparation');
 const { createMenuSourceCache } = require('./menu-source-cache');
@@ -25,27 +26,10 @@ app.use(cors({ origin, credentials: true }));
 app.use(express.json({ limit: "16kb" }));
 app.use("/api/auth", createAuthRouter(db, { origin, production: process.env.NODE_ENV === "production" }));
 
+app.use("/api/favorites", require("./favorites").createFavoritesRouter(db, { origin }));
 app.use("/api/restaurants", require("./reviews").createReviewsRouter(db, { origin }));
 app.use("/api/restaurant-verifications", require("./verification-submissions").createVerificationRouter(db, { origin }));
 app.use("/api/admin/restaurant-verifications", require("./admin-verifications").createAdminVerificationsRouter(db, { origin }));
-// Site crawler: admins start crawls and review findings here (see crawl-routes.js).
-app.use("/api/admin/crawl", createAdminCrawlRouter(db, { origin }));
-
-app.get("/api/test", (req, res) => {
-  res.json({ message: "AllerG Eats backend is working!" });
-});
-
-app.get("/api/restaurants", async (req, res) => {
-  try {
-    const [rows] = await db.query("SELECT * FROM restaurants");
-    res.json(rows);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({
-      message: "Database error",
-    });
-  }
-});
 
 // The supported allergies, from the allergens table: [{ id: "nuts", allergenId: 4, label: "Nuts" }].
 app.get("/api/allergens", async (req, res) => {
@@ -81,10 +65,20 @@ app.get("/api/restaurants/:placeId/menu", async (req, res) => {
 // A restaurant's allergy information from the site crawler: saved, admin-approved findings only.
 // Read from the database; opening a restaurant never starts a crawl. { allergyInfo } is null when
 // the restaurant is unknown.
+// When a logged-in user opens a restaurant that was never crawled, or whose crawl is 30+ days old,
+// a crawl starts in the background (see createAutoCrawler for the limits). `checking` tells the panel
+// to look again in a little while.
+const autoCrawl = createAutoCrawler(db);
 app.get("/api/restaurants/:placeId/allergy-info", async (req, res) => {
   if (req.params.placeId.length > 255) return res.status(400).json({ message: "Invalid restaurant." });
   try {
-    res.json({ allergyInfo: await publicAllergyInfo(db, req.params.placeId) });
+    let checking = false;
+    if (await sessionUser(db, req)) {
+      try { ({ checking } = await autoCrawl(req.params.placeId)); }
+      catch (error) { console.error('[crawl] auto-crawl check failed:', error.code || error.message); }
+    }
+    res.set('Cache-Control', 'no-store');
+    res.json({ allergyInfo: await publicAllergyInfo(db, req.params.placeId), checking });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Database error" });
@@ -102,4 +96,5 @@ const PORT = process.env.PORT || 5001;
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
   startCrawlSchedule(db); // does nothing unless CRAWL_SCHEDULE_HOURS is set
+  startSessionCleanup(db); // removes expired logins and email links every hour
 });

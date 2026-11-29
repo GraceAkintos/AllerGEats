@@ -6,6 +6,7 @@ const { menuForPlace } = require('./menus');
 const { listAllergens } = require('./allergens');
 const { savePrepared } = require('./menu-preparation');
 const { collectRestaurantSources, restaurantWebsite } = require('./menu-discovery');
+const { websiteOverride, recordMenuOutcome } = require('./restaurant-website');
 const { prepareRestaurantBatch } = require('./menu-batch');
 const { createMenuSourceCache, hasUsableMenuSources } = require('./menu-source-cache');
 
@@ -31,7 +32,8 @@ function createMenuQueue(db, dependencies = {}) {
   const preferences = dependencies.preferences ?? (() => listAllergens(db));
   const collectSources = dependencies.collectSources ?? collectRestaurantSources;
   const processBatch = dependencies.processBatch ?? prepareRestaurantBatch;
-  const websiteFor = dependencies.websiteFor ?? restaurantWebsite;
+  // An admin-set website (restaurant-website.js) wins over the one Google Places lists.
+  const websiteFor = dependencies.websiteFor ?? (async (placeId) => (db ? await websiteOverride(db, placeId) : null) ?? restaurantWebsite(placeId));
   const save = dependencies.save ?? ((row, menu, analysis, options) => savePrepared(db, row.restaurant_id, menu, analysis, options));
   const checkBudget = dependencies.checkBudget ?? (() => getGeminiBudget().check());
   const maxInputTokens = dependencies.maxInputTokens ?? (() => readBudget().tpm);
@@ -41,6 +43,8 @@ function createMenuQueue(db, dependencies = {}) {
   const logError = dependencies.logError ?? ((error, context = '') => console.error(`[menu preparation] ERROR ${logText(context)} — ${logText(error.code ? `${error.code}: ${error.message}` : error.message)}`));
   const logProgress = dependencies.logProgress ?? ((message) => console.info(`[menu preparation] ${logText(message)}`));
   const sourceCache = db ? createMenuSourceCache(db, { now }) : null;
+  // Saves each finished result on the restaurant, so admins can find ones that need a website.
+  const recordOutcome = dependencies.recordOutcome ?? ((placeId, status, error) => (db ? recordMenuOutcome(db, placeId, status, error) : Promise.resolve()));
   const readSources = dependencies.readSources ?? ((id) => sourceCache?.read(id) ?? Promise.resolve(null));
   const writeSources = dependencies.writeSources ?? ((id, source) => sourceCache?.write(id, source) ?? Promise.resolve());
   const statuses = new Map();
@@ -64,6 +68,8 @@ function createMenuQueue(db, dependencies = {}) {
     const name = statuses.get(id)?.name ?? id;
     checkpoints.delete(id);
     update(id, { ...value, retryAt: null });
+    Promise.resolve().then(() => recordOutcome(id, value.status, error))
+      .catch((recordError) => logError(recordError, `${logText(name)} — saving menu status`));
     const finished = currentGroup.filter((key) => TERMINAL.has(statuses.get(key)?.status)).length;
     const context = `[${finished}/${currentGroup.length}] ${logText(name)} (${logText(id)})`;
     if (value.status === 'ready') {
@@ -124,8 +130,8 @@ function createMenuQueue(db, dependencies = {}) {
                   if (stopped) break;
                   update(id, { status: 'collecting', retryAt: null });
                   const website = checkpoint.previous?.websiteUrl || await websiteFor(id);
-                  if (!website) throw Object.assign(new Error('Restaurant has no published website.'), { code: 'MENU_UNAVAILABLE' });
-                  const source = await collectSources(website, checkpoint.previous, { scrape,
+                  if (!website) throw Object.assign(new Error('Restaurant has no published website.'), { code: 'MENU_UNAVAILABLE', reason: 'no_website' });
+                  const source = await collectSources(website, checkpoint.previous, { scrape, onProgress: logProgress,
                     onPageError: (error, pageUrl) => logProgress(`PAGE SKIPPED ${logText(row.name ?? id)} — ${logText(pageUrl)} — ${logText(error.message)}; continuing with available pages.`),
                   });
                   // Commit source text before analysis so failures and restarts do not require recollection.

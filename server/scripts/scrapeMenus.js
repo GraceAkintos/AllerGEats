@@ -33,12 +33,16 @@ const { savePrepared } = require('../menu-preparation');
 const SQUARE = { latitude: 37.20856, longitude: -93.29224 }; // Park Central Square springfield MO
 const REFRESH_DAYS = 30;     // menus checked more recently than this are skipped (unless use --force)
 const MAX_ITEMS = 250;
-// Saved with each piece of allergy evidence. Bump the number whenever the extraction prompt, schema
-// or backup check changes: it's part of the menu fingerprint, so every menu gets re-read once.
+// Bump the number whenever the extraction prompt, schema or backup check changes: it's part of the
+// menu fingerprint, so every menu gets re-read once.
 const EXTRACTION_SOURCE = 'menu-scraper';
 const EXTRACTION_VERSION = `${EXTRACTION_SOURCE}-2`;
 const CREDIT_RESERVE = 50;   // stop while at least this many Firecrawl credits are left
-const ORDERING_SITES = /(^|\.)(toasttab|doordash|grubhub|ubereats|chownow|square\.site|squareup|order\.online|menufy|clover|spoton|olo|slicelife|beyondmenu)\.\w+$/i;
+// Delivery marketplaces and ordering platforms: never read for menus (their terms forbid scraping,
+// they block bots, and their menu text is the platform's copy rather than the restaurant's own).
+// Square Online (*.square.site) is not listed: small restaurants use it as their main website, and
+// Firecrawl can read its menus (checked with The Riksha, 2026-11-28).
+const ORDERING_SITES = /(^|\.)(toasttab|doordash|grubhub|ubereats|chownow|squareup|order\.online|menufy|clover|spoton|olo|slicelife|beyondmenu)\.\w+$/i;
 const SOCIAL_SITES = /(^|\.)(facebook|instagram|tiktok|x|twitter)\.com$/i;
 
 const args = process.argv.slice(2);
@@ -166,7 +170,7 @@ const ALLERGY_STATEMENT_SCHEMA = {
     + 'Ignore the standard "consuming raw or undercooked meats…" food-safety warning. Empty if none.',
 };
 
-// The kinds of allergy evidence. The allergy scores (restaurant_allergen_score) rely on these keys.
+// The kinds of allergy evidence. The site crawler's crawl_statement.category uses these keys too.
 const EVIDENCE_CATEGORIES = {
   accommodation_available: 'an explicit statement that the restaurant can accommodate an allergy',
   cannot_accommodate: 'an explicit statement that it cannot accommodate an allergy',
@@ -471,9 +475,8 @@ async function saveMenu(db, restaurantId, menu, preferences, generate) {
         result_json = VALUES(result_json), analyzed_at = CURRENT_TIMESTAMP`,
       [restaurantId, hashMenu(menu), JSON.stringify(analysis)]);
     }
-    // Evidence is an array only after a valid extraction (possibly empty: "no evidence"). null means
-    // the extraction was missing or invalid, so the previous evidence is kept as it was.
-    if (Array.isArray(menu.evidence)) await saveEvidence(connection, restaurantId, menu);
+    // Allergy evidence is still extracted and printed for review, but no longer saved: the
+    // restaurant_allergen_evidence/score tables were removed with the scoring feature.
     await connection.commit();
   } catch (error) {
     await connection.rollback();
@@ -481,33 +484,6 @@ async function saveMenu(db, restaurantId, menu, preferences, generate) {
   } finally {
     connection.release();
   }
-}
-
-// Replaces the evidence this scraper saved for the restaurant (other writers' rows, if any, are kept;
-// replacing by restaurant rather than URL means a moved menu page doesn't leave old evidence behind).
-// If the evidence changed, the restaurant's cached scores are deleted so they get recalculated.
-async function saveEvidence(connection, restaurantId, menu) {
-  const pageUrl = menu.menuUrl ?? menu.websiteUrl; // for evidence that doesn't say which page it's from
-  const key = (e) => [e.allergen_key ?? e.allergen, e.category, e.statement, e.scope].join('\u0000');
-  const [old] = await connection.query(
-    'SELECT allergen_key, category, statement, scope FROM restaurant_allergen_evidence WHERE restaurant_id = ? AND extraction_version LIKE ? FOR UPDATE',
-    [restaurantId, `${EXTRACTION_SOURCE}%`],
-  );
-  const changed = old.map(key).sort().join('\n') !== menu.evidence.map(key).sort().join('\n');
-  await connection.query(
-    'DELETE FROM restaurant_allergen_evidence WHERE restaurant_id = ? AND extraction_version LIKE ?',
-    [restaurantId, `${EXTRACTION_SOURCE}%`],
-  );
-  if (menu.evidence.length > 0) {
-    const checkedAt = new Date();
-    await connection.query(
-      `INSERT INTO restaurant_allergen_evidence
-         (restaurant_id, allergen_key, category, statement, scope, source_url, content_hash, extraction_version, checked_at)
-       VALUES ?`,
-      [menu.evidence.map((e) => [restaurantId, e.allergen, e.category, e.statement, e.scope, clip(e.sourceUrl, 500) ?? pageUrl, menu.hash, EXTRACTION_VERSION, checkedAt])],
-    );
-  }
-  if (changed) await connection.query('DELETE FROM restaurant_allergen_score WHERE restaurant_id = ?', [restaurantId]);
 }
 
 // ---------- One restaurant ----------
@@ -792,7 +768,7 @@ if (require.main === module) {
 }
 
 module.exports = {
-  checkEvidence, backupEvidence, saveEvidence, saveMenu,
+  checkEvidence, backupEvidence, saveMenu,
   // Reused by the site crawler (server/crawler):
   menuExtraction, looseText, host, clip, evidenceScope,
   EVIDENCE_CATEGORIES, CATEGORY_WORDS, ORDERING_SITES, SOCIAL_SITES, CREDIT_RESERVE, GOOGLE_KEY,

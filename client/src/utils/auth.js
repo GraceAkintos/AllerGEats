@@ -16,7 +16,9 @@ export async function authRequest(path, body) {
     error.status = response.status;
     throw error;
   }
-  if (path !== 'logout' && (!data.user || !Number.isInteger(data.user.id))) {
+  // These answer with a message instead of a signed-in user.
+  const noUser = ['logout', 'forgot-password', 'reset-password', 'verify-email', 'resend-verification', 'delete-account'].includes(path);
+  if (!noUser && (!data.user || !Number.isInteger(data.user.id))) {
     throw new Error('The server returned an invalid response. Please try again.');
   }
   return data;

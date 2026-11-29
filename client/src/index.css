@@ -17,6 +17,3 @@ body { margin: 0; }
 #root { min-height: 100svh; }
 h1, h2, h3 { font-family: var(--font-display, system-ui, sans-serif); }
 p { margin: 0; }
-
-/* Layout for the current restaurant list. */
-.restaurants { max-width: 1126px; margin: 0 auto; padding: 32px 24px; }

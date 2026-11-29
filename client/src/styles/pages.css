@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400;1,700&display=swap');
 
 /* ---------- Screen typography ---------- */
 .landing :is(h1, h2), .auth :is(h1, h2) { margin: 0; color: inherit; font-weight: 700; }
@@ -20,8 +20,10 @@
   --lime: #d8d86b;
   --danger-bg: #fff1ee;
   --success: #3b7d0a;
-  --font-display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
-  --font-body: 'Figtree', 'Segoe UI', system-ui, sans-serif;
+  --orange: #f07800;
+  /* Site text: Calibri where installed; Carlito (a free Calibri look-alike from Google Fonts) everywhere else. */
+  --font-display: Calibri, 'Carlito', 'Segoe UI', system-ui, sans-serif;
+  --font-body: Calibri, 'Carlito', 'Segoe UI', system-ui, sans-serif;
   --lift: 0 18px 40px -16px rgba(71, 60, 20, 0.4);
 }
 
@@ -43,6 +45,17 @@
 .btn--primary:hover { background: var(--primary-dark); }
 .btn--secondary { background: #fff; color: var(--primary-dark); border-color: var(--lav-300); }
 .btn--secondary:hover { background: var(--lav-100); border-color: var(--primary); }
+.btn--danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+.btn--danger:hover { background: var(--danger-bg); }
+
+/* Account notices, e.g. "please verify your email" on the profile page. */
+.notice { margin: 0 0 24px; padding: 14px 16px; border: 1.5px solid var(--lav-300); border-left: 4px solid var(--primary); border-radius: 12px; background: #fff; font-size: 14px; }
+.notice p { margin: 0 0 10px; }
+
+/* Privacy policy page (reuses the Favorites page layout). */
+.legal h2 { margin: 28px 0 8px; font-family: var(--font-display); font-size: 20px; }
+.legal p, .legal li { font-size: 15px; }
+.legal ul { padding-left: 20px; }
 .btn--ghost { color: var(--primary-dark); }
 .btn--ghost:hover { background: var(--lav-100); }
 .link { color: var(--primary-dark); font-weight: 600; text-decoration: none; }
@@ -51,7 +64,6 @@
 .logo { display: inline-flex; align-items: center; text-decoration: none; }
 .logo__img { display: block; height: 48px; width: auto; }
 .auth__aside .logo__img { height: 56px; }
-.landing__nav .logo__img { height: 60px; }
 .home__brand .logo__img { height: 40px; }
 
 /* ---------- Landing ---------- */
@@ -67,27 +79,71 @@
   content: ''; position: absolute; inset: 0;
   background: linear-gradient(100deg, rgba(255, 255, 255, 0.95) 0%, rgba(252, 248, 240, 0.82) 45%, rgba(241, 225, 200, 0.4) 100%);
 }
-.landing__nav, .hero, .features { position: relative; z-index: 1; max-width: 1160px; margin: 0 auto; padding-inline: 32px; }
-.landing__nav { display: flex; align-items: center; justify-content: space-between; padding-block: 24px; }
-.landing__nav { flex-wrap: wrap; gap: 16px; }
+.landing__nav, .hero__copy, .features { position: relative; z-index: 1; width: 100%; max-width: 1160px; margin: 0 auto; padding-inline: 32px; }
+.landing__nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-block: 24px; }
 .landing__verification { height: auto; min-height: 44px; padding-block: 10px; text-align: center; }
 
-.hero { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: center; padding-block: 28px 72px; }
-.hero h1 { font-size: clamp(40px, 5.6vw, 68px); font-weight: 700; max-width: 12ch; }
-.hero__lead { margin-top: 20px; max-width: 52ch; font-size: 18px; color: var(--ink-soft); }
+/* Hero: full-width photo with the nav and headline on top. A dark gradient on the left keeps the
+   white text readable. --hero-image is set in LandingPage.jsx; change --hero-position to move the photo's focus. */
+.hero {
+  position: relative; z-index: 1; display: flex; flex-direction: column; min-height: min(92svh, 860px); color: #fff;
+  background:
+    linear-gradient(90deg, rgba(18, 22, 8, 0.8) 0%, rgba(18, 22, 8, 0.64) 55%, rgba(18, 22, 8, 0.35) 100%),
+    var(--hero-image) var(--hero-position, center) / cover no-repeat;
+}
+/* On the dark hero photo, a soft light glow keeps the dark green "Aller" readable. */
+.landing__nav .logo__img { height: 60px; filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.45)); }
+.landing__links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; }
+.landing__link { color: #fff; font-weight: 600; text-decoration: none; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35); }
+.landing__link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.landing__signup { border-radius: 999px; padding-inline: 24px; }
+.hero__copy { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-block: 32px 96px; }
+/* The text spreads across most of the hero; change these max-widths to make it narrower or wider. */
+.hero h1 { font-size: clamp(40px, 5.6vw, 72px); font-weight: 700; max-width: 22ch; text-shadow: 0 2px 24px rgba(0, 0, 0, 0.3); }
+.hero h2 { margin-top: 14px; max-width: 40ch; font-size: clamp(20px, 2.4vw, 28px); font-weight: 600; color: rgba(255, 255, 255, 0.95); text-shadow: 0 2px 16px rgba(0, 0, 0, 0.3); }
+.hero__lead { margin-top: 20px; max-width: 68ch; font-size: 19px; color: rgba(255, 255, 255, 0.92); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.3); }
 .hero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
-.hero__note { margin-top: 18px; font-size: 14px; color: var(--ink-soft); }
+.hero__actions .btn { border-radius: 999px; padding-inline: 32px; }
+.hero__cta { background: #fff; color: var(--primary-dark); }
+.hero__cta:hover { background: var(--lav-100); }
+.hero__note { margin-top: 18px; font-size: 14px; color: rgba(255, 255, 255, 0.8); }
 
-.hero__visual { width: 100%; max-width: 460px; justify-self: center; }
-.hero__photo { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; object-position: center 40%; border-radius: 32px; box-shadow: var(--lift); }
-
+.features { padding-top: 56px; }
 .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; padding-bottom: 72px; }
 .features__item { padding-top: 16px; border-top: 2px solid var(--lav-300); }
 .features h2 { font-size: 20px; margin-bottom: 8px; }
 .features p { color: var(--ink-soft); max-width: 36ch; }
 
+/* "Get your restaurant verified" call-out and the page footer. */
+.landing__partner { position: relative; z-index: 1; max-width: 1160px; margin: 0 auto; }
+.landing__partner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px;
+  width: calc(100% - 64px); max-width: 1096px; margin-bottom: 56px; /* lines up with the 32px page padding */
+  padding-top: 32px; border-top: 2px solid var(--lav-300);
+}
+.landing__partner h2 { font-size: clamp(22px, 2.6vw, 28px); }
+.landing__partner p { margin: 8px 0 0; color: var(--ink-soft); font-size: 17px; }
+
+/* Landing page footer: brand + link columns, then a disclaimer and copyright below a divider. */
+.footer { position: relative; z-index: 1; background: #fff; border-top: 1px solid var(--lav-200); color: var(--ink-soft); font-size: 15px; }
+.footer__inner { max-width: 1160px; margin: 0 auto; padding: 48px 32px 32px; }
+.footer__top { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: 32px; }
+.footer__brand p { margin: 12px 0 0; max-width: 30ch; }
+.footer__col h2 { margin: 6px 0 16px; font-family: var(--font-display); font-size: 18px; color: var(--ink); }
+.footer__col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.footer a { color: var(--ink-soft); text-decoration: none; }
+.footer a:hover { color: var(--primary-dark); text-decoration: underline; }
+.footer__bottom { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--lav-200); text-align: center; font-size: 14px; }
+.footer__bottom p { margin: 0 auto 12px; max-width: 80ch; }
+.footer__bottom a { text-decoration: underline; }
+.footer__bottom p:last-child { margin: 16px auto 0; }
+@media (max-width: 860px) {
+  .footer__top { grid-template-columns: 1fr 1fr; }
+  .footer__brand { grid-column: 1 / -1; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .hero__photo { animation: settle 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .hero__copy { animation: settle 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
   @keyframes settle { from { transform: translateY(14px) scale(0.98); opacity: 0; } }
 }
 
@@ -305,8 +361,6 @@
 .menu-panel__source a { color: var(--primary-dark); font-weight: 600; }
 .menu-panel__summary { margin: 18px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--lav-50); border: 1px solid var(--lav-200); font-size: 15px; font-weight: 600; }
 .menu-panel__summary.has-warnings { background: #fff8e6; border-color: #f0d9a0; }
-.menu-panel__statement { margin: 16px 0 0; padding: 12px 16px; border-left: 4px solid #e0b84a; border-radius: 0 12px 12px 0; background: #fff8e6; font-size: 14px; }
-.menu-panel__statement span { display: block; margin-bottom: 4px; font-weight: 700; }
 .menu-panel__group { margin-top: 28px; }
 .home .menu-panel__section {
   margin: 0 0 4px; padding-bottom: 8px; border-bottom: 2px solid var(--lav-200);
@@ -358,6 +412,14 @@
   .place { animation: place-in 0.22s ease-out; }
   @keyframes place-in { from { transform: translateX(-16px); opacity: 0; } }
 }
+.home__content { position: absolute; inset: 0; }
+
+/* Logged-out preview of the home page: the page shows through, but this prompt covers it. */
+.guest-gate { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(30, 28, 15, 0.45); backdrop-filter: blur(3px); }
+.guest-gate__card { width: 100%; max-width: 420px; padding: 32px 28px; border-radius: 24px; background: #fff; box-shadow: var(--lift); text-align: center; font-family: var(--font-body); color: var(--ink); }
+.guest-gate__card h1 { margin: 20px 0 10px; font-family: var(--font-display); font-size: 26px; letter-spacing: -0.02em; line-height: 1.15; }
+.guest-gate__card p { margin: 0 0 24px; color: var(--ink-soft); }
+.guest-gate__actions { display: grid; gap: 10px; margin-bottom: 18px; }
 .home__bar { position: absolute; z-index: 2; inset: 16px 16px auto; display: flex; align-items: center; gap: 12px; }
 .search, .menu__panel { background: #fff; border: 1.5px solid var(--lav-200); border-radius: 16px; box-shadow: var(--lift); }
 .home__brand { display: flex; align-items: center; height: 56px; padding: 0 16px 0 10px; }
@@ -397,8 +459,8 @@
 
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
-  .hero { grid-template-columns: 1fr; gap: 32px; padding-bottom: 48px; }
-  .hero__visual { max-width: 340px; }
+  .hero { min-height: 80svh; }
+  .hero__copy { padding-bottom: 64px; }
   .features { grid-template-columns: 1fr; gap: 24px; }
   .auth { grid-template-columns: 1fr; }
   .auth__aside { display: none; }
@@ -407,6 +469,10 @@
   .auth--full .auth__main { padding-top: 0; }
 }
 @media (max-width: 700px) {
+  /* Text sits over the middle of the photo on phones, so darken it evenly. */
+  .hero { background: linear-gradient(180deg, rgba(18, 22, 8, 0.55), rgba(18, 22, 8, 0.78)), var(--hero-image) var(--hero-position, center) / cover no-repeat; }
+  .landing__link:not(.landing__link--always) { display: none; }
+  .landing__nav .logo__img { height: 44px; }
   .home__bar { inset: 12px 12px auto; gap: 8px; }
   .home__brand { padding-right: 10px; }
   .home__brand .logo__img { height: 32px; }
@@ -423,7 +489,10 @@
   .menu-panel { inset: 0; z-index: 3; width: auto; max-width: none; padding: 20px 18px 28px; border: 0; border-radius: 0; }
 }
 @media (max-width: 420px) {
-  .landing__nav, .hero, .features { padding-inline: 20px; }
+  .landing__nav, .hero__copy, .features, .footer__inner { padding-inline: 20px; }
+  .footer__top { grid-template-columns: 1fr; gap: 28px; }
+  .landing__partner { width: calc(100% - 40px); padding-top: 24px; }
+  .landing__verification { width: 100%; }
   .row, .rules { grid-template-columns: 1fr; }
   .row { gap: 0; }
   .hero__actions .btn { width: 100%; }
@@ -556,6 +625,9 @@
 .admin__denied { max-width: 580px; margin: 48px auto 0; padding: clamp(28px, 6vw, 48px); text-align: center; background: #fff; border: 1.5px solid var(--lav-200); border-radius: 24px; }
 .admin__denied-icon { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto 24px; border-radius: 50%; background: var(--lav-100); color: var(--primary-dark); }
 .admin__denied p { color: var(--ink-soft); }
+
+
+
 .admin__denied .btn { margin-top: 28px; }
 @media (max-width: 560px) {
   .admin__bar { padding: 16px; }
@@ -569,6 +641,9 @@
 .allergy-information__statement { margin: 0 0 12px; padding: 14px 16px; background: var(--lav-100); border: 1px solid var(--lav-200); border-radius: 14px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .allergy-information__statement > strong { display: block; margin-bottom: 6px; }
 .allergy-information__statement blockquote { margin: 0; white-space: pre-wrap; }
+/* Several quotes in one statement box: a thin line between them. */
+.allergy-information__quote + .allergy-information__quote { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--lav-200); }
+.allergy-information__quote .allergy-information__date { margin-top: 6px; }
 .allergy-information__source { display: inline-block; max-width: 100%; color: var(--primary-dark); font-size: 14px; font-weight: 600; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .allergy-information__source:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 2px; }
 .allergy-information__date, .allergy-information__footnote { margin-top: 12px; color: var(--ink-soft); font-size: 12px; line-height: 1.55; }

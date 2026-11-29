@@ -50,17 +50,6 @@ export default function MenuPanel({ place, menu, allergies, onClose }) {
         </p>
       )}
 
-      {menu.analysis?.allergySummary ? (
-        <div className="menu-panel__statement">
-          <strong>AI allergy summary</strong>
-          <p>{menu.analysis.allergySummary}</p>
-        </div>
-      ) : menu.allergyStatement ? (
-        <blockquote className="menu-panel__statement">
-          <span>What the menu says about allergies</span>
-          “{menu.allergyStatement}”
-        </blockquote>
-      ) : null}
 
       {bySection(menu.items).map((group, g) => (
         <section key={g} className="menu-panel__group">

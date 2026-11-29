@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { useAllergens } from './allergens-context.js';
 import { useAuth } from './auth-context.js';
 import { useToast } from './toast-context.js';
+import Link from '../router/Link.jsx';
 import { MAX_COMMENT_LENGTH, createUserReview, listUserReviews, validateUserReview } from '../utils/userReviews.js';
 
 const formatDate = (timestamp) =>
@@ -87,7 +88,9 @@ export default function UserReviews({ placeId }) {
     <section className="place__section" aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>User Reviews</h3>
 
-      {user ? <form className="user-review-form" noValidate onSubmit={onSubmit}>
+      {user && !user.emailVerified ? (
+        <p className="place__note">Verify your email address to post a review. <Link className="link" to="/profile">Go to your profile</Link> to resend the link.</p>
+      ) : user ? <form className="user-review-form" noValidate onSubmit={onSubmit}>
         <div className={`field${errors.allergenId ? ' field--error' : ''}`}>
           <label htmlFor={`${id}-allergen`}>Allergy/Dietary Preference for the review</label>
           <div className="field__control">

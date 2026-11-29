@@ -101,7 +101,7 @@ function printSaved(info) {
   console.log(`  ${info.pages.length} pages saved, ${info.items.length} menu items, ${info.statements.length} statements, ${info.pendingReview} findings awaiting review`);
   for (const p of info.pages) console.log(`    [${p.status}] ${p.page_type}/${p.format}  ${p.url}${p.status_reason ? `  (${p.status_reason})` : ''}`);
   for (const item of info.items.filter((i) => i.status !== 'unknown')) {
-    console.log(`    #${item.findingId} ${item.status} [${item.basis}, ${item.detectedBy}, ${item.reviewStatus}] ${item.name}${item.evidenceQuote ? `: "${item.evidenceQuote.slice(0, 100)}"` : ''}${item.reason ? ` (${item.reason})` : ''}\n        source: ${item.sourceUrl}`);
+    console.log(`    #${item.findingId} ${item.allergen}: ${item.status} [${item.basis}, ${item.detectedBy}, ${item.reviewStatus}] ${item.name}${item.evidenceQuote ? `: "${item.evidenceQuote.slice(0, 100)}"` : ''}${item.reason ? ` (${item.reason})` : ''}\n        source: ${item.sourceUrl}`);
   }
   for (const st of info.statements) console.log(`    statement #${st.statementId} [${st.allergen} / ${st.category}, ${st.detectedBy}, ${st.reviewStatus}]: "${st.statement.slice(0, 140)}"\n        source: ${st.sourceUrl}`);
 }

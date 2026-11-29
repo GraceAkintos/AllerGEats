@@ -19,7 +19,8 @@ function createMenuSourceCache(db, { now = Date.now } = {}) {
   async function ensure() {
     if (!setup) setup = db.query(`CREATE TABLE IF NOT EXISTS restaurant_menu_sources (
       restaurant_id INT PRIMARY KEY, source_json JSON NOT NULL,
-      collected_at DATETIME NOT NULL)`).catch((error) => { setup = null; throw error; });
+      collected_at DATETIME NOT NULL,
+      CONSTRAINT fk_menu_sources_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants (restaurant_id) ON DELETE CASCADE)`).catch((error) => { setup = null; throw error; });
     await setup;
   }
   return {
@@ -35,10 +36,10 @@ function createMenuSourceCache(db, { now = Date.now } = {}) {
     },
     write: async (restaurantId, source) => {
       await ensure();
-      const { websiteUrl, menuUrl, scrapedAt, pages, discoveryVersion } = source;
+      const { websiteUrl, menuUrl, scrapedAt, pages, discoveryVersion, sourceKind } = source;
       await db.query(`INSERT INTO restaurant_menu_sources (restaurant_id, source_json, collected_at)
         VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE source_json = VALUES(source_json), collected_at = VALUES(collected_at)`,
-      [restaurantId, JSON.stringify({ websiteUrl, menuUrl, scrapedAt, pages, discoveryVersion }), new Date(scrapedAt)]);
+      [restaurantId, JSON.stringify({ websiteUrl, menuUrl, scrapedAt, pages, discoveryVersion, ...(sourceKind ? { sourceKind } : {}) }), new Date(scrapedAt)]);
     },
   };
 }

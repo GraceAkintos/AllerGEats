@@ -99,6 +99,8 @@ async function validateRestaurant(row, source, preferences, model) {
     preferences: preferences.map(({ id, label }) => ({ id, label })),
     allergySummary: normalizeAllergySummary(row.allergyStatement),
     partial,
+    // Menus transcribed from photos or scanned PDFs keep this flag so the UI can warn about OCR errors.
+    fromImage: source.savedMenu ? source.savedMenu.analysis?.fromImage === true : source.sourceKind === 'image',
   };
   return { placeId: source.placeId, status: 'ready', menu, analysis };
 }

@@ -16,7 +16,7 @@ export default function FavoritesPage() {
   const { user } = useAuth();
   const { preferences } = useContext(PreferencesContext);
   const toast = useToast();
-  const { favorites, removeFavorite } = useFavorites(user.id);
+  const { favorites, status, removeFavorite } = useFavorites(user.id);
   const allergies = preferences?.allergies ?? [];
 
   const onRemove = (place) => {
@@ -34,10 +34,12 @@ export default function FavoritesPage() {
       <main className="favs__main">
         <h1>Favorite restaurants</h1>
         <p className="favs__summary" role="status">
-          {favorites.length === 0 ? 'Nothing saved yet' : `${favorites.length} saved restaurant${favorites.length === 1 ? '' : 's'}`}
+          {status === 'loading' ? 'Loading your favorites…'
+            : status === 'error' ? 'Couldn’t load your favorites. Please refresh to try again.'
+            : favorites.length === 0 ? 'Nothing saved yet' : `${favorites.length} saved restaurant${favorites.length === 1 ? '' : 's'}`}
         </p>
 
-        {favorites.length === 0 ? (
+        {status !== 'ready' ? null : favorites.length === 0 ? (
           <div className="favs__empty">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={HEART} /></svg>
             <p>Tap the Favorite button on a restaurant to save it here.</p>

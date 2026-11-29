@@ -6,6 +6,8 @@ const USER_AGENT = 'Mozilla/5.0 (compatible; AllergEats menu research)';
 const HOST_GAP_MS = 1000;        // at most one request a second to the same website
 const MAX_HTML_BYTES = 3 * 1024 * 1024;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 7*1024*1024;
+const GEMINI_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/heic', 'image/heif'];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const lastRequestAt = new Map();
@@ -33,15 +35,15 @@ async function readBody(res, limit) {
 //   { ok: true, status, finalUrl, kind: 'html' | 'pdf' | 'image' | 'other', html?, bytes? }
 //   { ok: false, status?, error, transient }   transient: worth trying again later (timeout, 5xx, 429)
 // A transient failure is retried once before it is reported.
-async function fetchPage(url, { timeoutMs = 15000 } = {}) {
+async function fetchPage(url, { timeoutMs = 15000, keepImages = false } = {}) {
   for (let attempt = 1; ; attempt += 1) {
-    const result = await fetchOnce(url, timeoutMs);
+    const result = await fetchOnce(url, timeoutMs, { keepImages });
     if (result.ok || !result.transient || attempt === 2) return result;
     await sleep(2000);
   }
 }
 
-async function fetchOnce(url, timeoutMs) {
+async function fetchOnce(url, timeoutMs, {keepImages = false} = {}) {
   try {
     const res = await politeFetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) {
@@ -54,9 +56,14 @@ async function fetchOnce(url, timeoutMs) {
       return { ...base, kind: 'pdf', bytes: await readBody(res, MAX_FILE_BYTES) };
     }
     if (type.startsWith('image/')) {
-      res.body?.cancel().catch(() => {});
-      return { ...base, kind: 'image' };
+      const mimeType = type.split(';')[0].trim();
+      if (!keepImages || !GEMINI_IMAGE_TYPES.includes(mimeType)) {
+        res.body?.cancel().catch(() => {});
+        return { ...base, kind: 'image', mimeType };
+      }
+      return { ...base, kind: 'image', mimeType, bytes: await readBody(res, MAX_IMAGE_BYTES) };
     }
+    
     if (type && !/html|xml|text\/plain/.test(type)) {
       res.body?.cancel().catch(() => {});
       return { ...base, kind: 'other', contentType: type };
